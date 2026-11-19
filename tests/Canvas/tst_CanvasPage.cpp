@@ -1,6 +1,7 @@
 #include <Canvas/CanvasStore.hpp>
 
 #include <QtCore/QCoreApplication>
+#include <QtGui/QFont>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QNativeGestureEvent>

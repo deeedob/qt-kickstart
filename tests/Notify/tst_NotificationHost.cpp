@@ -5,7 +5,9 @@
 #include <QtCore/QMetaObject>
 #include <QtCore/QScopedPointer>
 #include <QtCore/QString>
+#include <QtGui/QFont>
 #include <QtGui/QFontDatabase>
+#include <QtGui/QGuiApplication>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
@@ -22,9 +24,8 @@ class tst_NotificationHost : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        const QDir source(QString::fromUtf8(QT_TESTCASE_SOURCEDIR));
         const int fontId = QFontDatabase::addApplicationFont(
-            source.filePath(QStringLiteral("../../src/Controls/fonts/InterVariable.ttf")));
+            u":/qt/qml/App/Controls/fonts/InterVariable.ttf"_s);
         QVERIFY(fontId >= 0);
         QGuiApplication::setFont(
             QFont(QFontDatabase::applicationFontFamilies(fontId).constFirst()));

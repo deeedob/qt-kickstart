@@ -1,4 +1,4 @@
-#include <QtCore/QDir>
+#include <QtGui/QFont>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QGuiApplication>
 #include <QtQuickTest/quicktest.h>
@@ -10,11 +10,10 @@ class QuickTestSetup : public QObject
 public Q_SLOTS:
     void applicationAvailable()
     {
-        const QDir source(QString::fromUtf8(QUICK_TEST_SOURCE_DIR));
         const int fontId = QFontDatabase::addApplicationFont(
-            source.filePath(QStringLiteral("../../src/Controls/fonts/InterVariable.ttf")));
+            QStringLiteral(":/qt/qml/App/Controls/fonts/InterVariable.ttf"));
         if (fontId < 0)
-            qFatal("Cannot load the test font");
+            qFatal("Cannot load the bundled application font");
         QGuiApplication::setFont(
             QFont(QFontDatabase::applicationFontFamilies(fontId).constFirst()));
     }
