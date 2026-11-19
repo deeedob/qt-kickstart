@@ -11,8 +11,7 @@ qt_add_qml_module(app_notify
         NotificationManager.cpp NotificationManager.hpp
 )
 target_include_directories(app_notify
-    PUBLIC "${PROJECT_SOURCE_DIR}/src"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
 )
 target_link_libraries(app_notify PUBLIC Qt::Qml PRIVATE Qt::Quick app_controls)
 app_target_defaults(app_notify)

@@ -11,8 +11,7 @@ qt_add_qml_module(app_sketchbook
         SketchStorage.cpp SketchStorage.hpp
 )
 target_include_directories(app_sketchbook
-    PUBLIC "${PROJECT_SOURCE_DIR}/src"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
 )
 target_link_libraries(app_sketchbook
     PUBLIC app_canvas app_notify

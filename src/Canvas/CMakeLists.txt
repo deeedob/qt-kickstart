@@ -12,8 +12,7 @@ qt_add_qml_module(app_canvas
         StrokeItem.cpp StrokeItem.hpp
 )
 target_include_directories(app_canvas
-    PUBLIC "${PROJECT_SOURCE_DIR}/src"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
 )
 target_link_libraries(app_canvas
     PUBLIC Qt::Quick Shapes::Shapes

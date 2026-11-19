@@ -1,5 +1,7 @@
 #include "CanvasStore.hpp"
 
+#include <Sketchbook/SketchListModel.hpp>
+
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QRectF>
 

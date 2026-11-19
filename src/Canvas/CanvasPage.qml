@@ -11,6 +11,7 @@ Page {
     id: root
 
     required property CanvasStore store
+
     readonly property list<color> inks: ["#1c1c22", "#e5484d", "#30a46c", "#0090ff"]
     property color penColor: inks[0]
     property real penWidth: 4.0
