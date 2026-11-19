@@ -6,23 +6,21 @@ reusable code, tests, and build helpers in predictable places.
 ## A conventional top level {#sec-pitchfork}
 
 The [Pitchfork layout](https://joholl.github.io/pitchfork-website/) is a useful C++ reference,
-not a standard. Sketchbook adapts the idea to keep the application and its separable library
-side by side:
+not a standard. This project follows the single-`src/` form of it:
 
 ```text
 qt-kickstart/
 ├── CMakeLists.txt       project and dependencies
 ├── CMakePresets.json    shared build configurations
 ├── cmake/               build helpers
-├── docs/                this guide
+├── docs/                documentation
 ├── external/            third-party sources
-├── libs/                separable libraries
-├── src/                 application features
+├── src/                 application code
 └── tests/               application tests
 ```
 
-Pitchfork distinguishes a single `src/` layout from a `libs/` layout. This project combines
-them: `src/` holds the app, while `libs/Shapes/` can stand alone with its own tests.
+Pitchfork also describes a `libs/` layout for code that stands on its own. This project has
+no such library yet; @sec-separable explains when to add one and what it looks like.
 
 ## Public API is a promise {#sec-include-dirs}
 
@@ -35,22 +33,48 @@ changing it can require them to update or rebuild their code. A distributed bina
 may also promise that existing compiled consumers continue to work. Keep implementation
 details private so that promise covers only what consumers actually need.
 
-::: {.snippet source="libs/Shapes/CMakeLists.txt"}
+The `include/<name>/` directory is the common convention for a C++ library, and the one worth
+learning. It puts every public header under a directory named after the library, so the
+include path says which library a header belongs to:
 
-```cmake
-add_library(shapes STATIC)
-        FILES include/Shapes/Recognizer.h\n)
+```text
+libs/geometry/
+├── CMakeLists.txt
+├── include/
+│   └── geometry/        the public headers
+│       └── Polygon.h
+├── src/
+│   └── Polygon.cpp
+└── tests/
 ```
 
-:::
+A consumer writes `#include <geometry/Polygon.h>`, and the compiler finds it because the
+library adds `include/` to its public include path. The `geometry/` level inside `include/`
+identifies the library and avoids collisions with another library's `Polygon.h`.
+
+In CMake, the public headers are a `FILE_SET`, so consumers inherit them with the target:
+
+```cmake
+add_library(geometry STATIC)
+target_sources(geometry
+    PRIVATE src/Polygon.cpp
+    PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS include
+        FILES include/geometry/Polygon.h
+)
+```
+
+`BASE_DIRS include` is what makes the path work: the compiler is given `include/` as the
+root, and `include/geometry/Polygon.h` becomes `<geometry/Polygon.h>`. Without it, a consumer
+would have to write `#include <geometry/Polygon.h>` against a root of `include/geometry/`,
+which is the wrong shape.
+
+Private headers remain implementation details, but a directory layout alone cannot prevent
+someone from reaching into them. The build's target dependencies support the boundary.
 
 A feature inside one application does not need to pretend it is a library. Keep its QML and
 C++ together until another application needs the code.
-
-The extra `Shapes/` directory in the public include path makes `#include <Shapes/Recognizer.h>`
-identify its library and avoids collisions with another library's `Recognizer.h`. Private
-headers remain implementation details, but a directory layout alone cannot prevent someone
-from reaching into them. The build's target dependencies support the boundary.
 
 ## Names make ownership clear {#sec-namespaces}
 
@@ -71,9 +95,14 @@ tests mirror that shape, so a test is easy to find.
 
 ## Small libraries earn their boundary {#sec-separable}
 
-Move code to `libs/` when it can live without the application. Sketchbook's recognizer is
-plain C++, has its own public header and tests, and has no QML dependency. A library may use
-Qt when Qt belongs in its public design.
+Move code to `libs/` when it can live without the application. A library is plain code with
+its own public header, its own tests, and no dependency on the app. It may use Qt when Qt
+belongs in its public design.
+
+The test is whether a second application could depend on it. If the code only makes sense
+inside this app, it belongs in `src/` next to the feature that uses it, and its headers stay
+where they are today: `src/<Feature>/` holds the whole feature, with its QML and its C++
+side by side.
 
 ## Include hygiene {#sec-include-style}
 
@@ -104,5 +133,5 @@ you make a real binary-compatibility promise.
 :::
 
 ::: {.more}
-**Template:** `libs/Shapes/`, `src/Canvas/`, and `tests/Canvas/`
+**Template:** `src/Canvas/`, and `tests/Canvas/`
 :::

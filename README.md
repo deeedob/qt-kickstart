@@ -23,7 +23,7 @@ Along the way, we explain the choices made, share practical tricks, and link to 
 
 Qt 6 requires C++17 or newer. This template uses Qt 6.12, CMake 3.31, and C++23.
 
-Throughout the guide, we use *Sketchbook*, a small app that recognises the shapes you draw. It gives us something concrete to build, test and package, while keeping the code small enough to follow.
+Throughout the guide, we use *Sketchbook*, a small app that stores the drawings you make. It gives us something concrete to build, test and package, while keeping the code small enough to follow.
 
 The template includes:
 

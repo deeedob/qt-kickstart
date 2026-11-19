@@ -48,12 +48,12 @@ ApplicationWindow {
 
 By contrast, a helper that belongs to one view can be a creatable QML type. QML then creates
 and owns an instance for that view. Shared stores and services usually need a longer, explicit
-lifetime, which is why the template creates them in `main()`.
+lifetime, which is why the template creates them in the application runtime.
 
-::: {.snippet source="src/App/main.cpp"}
+::: {.snippet source="src/App/ApplicationRuntime.cpp"}
 
 ```cpp
-    engine.setInitialProperties({
+    m_engine->setInitialProperties({
     });
 ```
 

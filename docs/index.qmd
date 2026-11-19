@@ -1,18 +1,34 @@
-# Start with the idea {.unnumbered}
+# Welcome {.unnumbered}
+
+This guide teaches the concepts behind a cross-platform application built with Qt Quick:
+how to structure it, build it, connect C++ to QML, test it, and ship it to Windows, macOS
+and Linux, with a look at mobile. It explains ideas, not APIs. Each section covers one idea
+in a few sentences and a short snippet, then links to the documentation that holds the
+details.
+
+## The example app
 
 Qt Kickstart is a small Qt Quick application and a guide to the choices that keep it easy to
-change. The example app, Sketchbook, stores drawings and recognizes shapes. It is small enough
-to read, but real enough to test and package.
+change. The example app, Sketchbook, stores drawings. It is small enough to read, but real
+enough to test and package.
 
 ![Sketchbook's canvas with a triangle and a rectangle.](images/canvas-light.png){width=85%}
 
-## Read for the boundary you need
+## How to read this guide
 
-Start with the application shape and layout. Then follow the path that matters: build and
-dependencies, QML and C++, tests and checks, or release work. Each chapter leads with one idea,
-shows where Sketchbook uses it, and keeps edge cases in expandable details.
+Read it front to back once. The chapters build on each other: first the shape of an
+application and its build, then Qt and QML, testing and maintenance, and releasing the app.
+Afterwards, come back to single sections when you need them.
 
-## Bring basic QML knowledge
+Most sections end with a box like this one:
 
-This guide assumes you can read C++ and basic QML. It explains why the template has its
-boundaries. Use the linked Qt documentation when you need an API reference.
+::: {.more}
+**Template:** the file in the repository that shows the idea
+
+**Read more:** one link that goes deeper
+:::
+
+## What you should know already
+
+You can write C++ and have seen a little QML. You do not need to know CMake or how Qt works
+inside; that is what this guide is for.

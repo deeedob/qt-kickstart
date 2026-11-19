@@ -11,18 +11,10 @@ rule. Most tests should not need a window.
 
 ### Core
 
-Test a plain C++ library with Qt Test or another C++ framework. It is fast and has no GUI.
+Test plain C++ without a GUI. It is fast and has no window.
 
-Sketchbook uses Catch2 for its recognizer. This test checks that a template recognizes itself:
-
-::: {.snippet source="libs/Shapes/tests/tst_Recognizer.cpp"}
-
-```cpp
-TEST_CASE("A template matches itself perfectly")
-    CHECK(match->score > 0.99);\n}
-```
-
-:::
+A library of plain C++ has its own test target, beside the code it tests. This project has
+no such library, so every test here drives a Qt class.
 
 ### Store or view model
 
@@ -62,16 +54,8 @@ the offscreen platform lets CI run it without a physical display.
 
 ### Core
 
-Test plain C++ without a GUI. Sketchbook uses Catch2 for its recognizer:
-
-::: {.snippet source="libs/Shapes/tests/tst_Recognizer.cpp"}
-
-```cpp
-TEST_CASE("A template matches itself perfectly")
-    CHECK(match->score > 0.99);\n}
-```
-
-:::
+Test plain C++ without a GUI. A library of plain C++ has its own test target, beside the code
+it tests. This project has no such library, so every test here drives a Qt class.
 
 ### Store or view model
 
@@ -120,7 +104,7 @@ A model must pair every data mutation with correct begin and end signals. Add
 change.
 
 ::: {.more}
-**Template:** `tests/Sketchbook/`, `tests/Canvas/`, and `libs/Shapes/tests/`
+**Template:** `tests/Sketchbook/`, and `tests/Canvas/`
 
 **Read more:** [Qt Test](https://doc.qt.io/qt-6/qtest-overview.html) and
 [Qt Quick Test](https://doc.qt.io/qt-6/qtquicktest-index.html).

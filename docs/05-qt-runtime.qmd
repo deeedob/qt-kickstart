@@ -24,25 +24,25 @@ another thread. Even repeated short updates can cause a stall if each one starts
 A `Q_PROPERTY` plus a notify signal is observable state. QML binds to it and updates after
 the signal. Sketchbook exposes canvas state this way, which leaves QML declarative.
 
-For example, `CanvasStore` declares `snapShapes` with `READ snapShapes`, `WRITE setSnapShapes`,
-and `NOTIFY snapShapesChanged`. QML can read or change the property and observe changes. The
+For example, `StrokeItem` declares `penWidth` with `READ penWidth`, `WRITE setPenWidth`,
+and `NOTIFY penWidthChanged`. QML can read or change the property and observe changes. The
 setter shows how the contract works:
 
-::: {.snippet source="src/Canvas/CanvasStore.cpp"}
+::: {.snippet source="src/Canvas/StrokeItem.cpp"}
 
 ```cpp
-void CanvasStore::setSnapShapes(bool snap)
-    Q_EMIT snapShapesChanged();\n}
+void StrokeItem::setPenWidth(double width)
+    Q_EMIT penWidthChanged();\n
 ```
 
 :::
 
 - The equality check returns when the value has not changed, avoiding unnecessary updates.
-- `m_snapShapes = snap` updates the state the getter returns.
-- `Q_EMIT snapShapesChanged()` tells Qt to re-evaluate bindings that read the property.
+- `m_penWidth = width` updates the state the getter returns.
+- `Q_EMIT penWidthChanged()` tells Qt to re-evaluate bindings that read the property.
 
-The canvas switch binds its checked state to `root.store.snapShapes` and writes back through
-the property when toggled. The declaration in `CanvasStore.hpp` connects that QML property to
+The canvas slider binds its value to `root.penWidth` and writes back through the property
+when the user moves it. The declaration in `StrokeItem.hpp` connects that QML property to
 this getter, setter, and signal. `CONSTANT` describes a property that never changes; `FINAL`
 tells the type system a subclass will not override it.
 
