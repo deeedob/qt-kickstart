@@ -65,6 +65,44 @@ private Q_SLOTS:
         QVERIFY(savedFile.readAll().contains("\"background\":\"dots\""));
     }
 
+    // The point shape on disk is a promise: sketches saved by an earlier version
+    // must still load, and the shape says so in one place.
+    void pointsAreWrittenAsCoordinates()
+    {
+        QTemporaryDir dir;
+        SketchStorage storage(dir.path());
+        QSignalSpy saved(&storage, &SketchStorage::mutationFinished);
+        storage.save("a"_L1, twoStrokes());
+        QTRY_COMPARE(saved.count(), 1);
+
+        QFile file(QDir(dir.path()).filePath("a.json"_L1));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto contents = file.readAll();
+        QVERIFY(contents.contains("{\"x\":1,\"y\":2}"));
+        QVERIFY(contents.contains("{\"x\":3.5,\"y\":4}"));
+    }
+
+    // A sketch written before the point shape existed still has to load.
+    void sketchesFromEarlierVersionsLoad()
+    {
+        QTemporaryDir dir;
+        QFile file(QDir(dir.path()).filePath("old.json"_L1));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(
+            R"({"name":"Old","strokes":[{"points":[{"x":1,"y":2}],"color":"#000000","width":4}],)"
+            R"("page":{"width":1600,"height":1200,"background":"plain","spacing":32,"thickness":1}})");
+        file.close();
+        SketchStorage storage(dir.path());
+        QSignalSpy loaded(&storage, &SketchStorage::loaded);
+
+        storage.load("old"_L1, 1);
+
+        QTRY_COMPARE(loaded.count(), 1);
+        QVERIFY(loaded.front().at(3).toString().isEmpty());
+        const auto document = loaded.front().at(2).value<SketchDocument>();
+        QCOMPARE(document.strokes.front()->points.front(), QPointF(1, 2));
+    }
+
     void backgroundNamesRoundTrip()
     {
         QTemporaryDir dir;
