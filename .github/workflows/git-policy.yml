@@ -29,5 +29,9 @@ jobs:
           elif [[ "$BEFORE_SHA" =~ ^0+$ ]]; then
             .githooks/check_git_history.sh "$PUSH_SHA^!"
           else
+            # After a force-push no branch reaches the previous tip, so the clone lacks it.
+            # GitHub still serves the commit by its id.
+            git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null ||
+              git fetch --no-tags --quiet origin "$BEFORE_SHA"
             .githooks/check_git_history.sh "$BEFORE_SHA..$PUSH_SHA"
           fi

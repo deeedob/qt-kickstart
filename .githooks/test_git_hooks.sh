@@ -116,5 +116,30 @@ git -C "$repository" merge --no-ff topic -m 'Merge topic branch' --quiet
 (
     cd "$repository"
     .githooks/check_git_history.sh 'HEAD~4..HEAD'
-    expect_failure .githooks/check_git_history.sh 'missing-ref..HEAD'
+)
+
+# Dependabot writes its own message, so the policy cannot shape it and must not reject it.
+git -C "$repository" switch --create dependabot --quiet
+git -C "$repository" commit --allow-empty --author 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>' \
+    -m 'build(deps): Bump actions/checkout from 5 to 7' \
+    -m 'Bumps actions/checkout from 5 to 7.' --quiet
+(
+    cd "$repository"
+    .githooks/check_git_history.sh 'HEAD~1..HEAD'
+    # The first push of a branch checks only its tip.
+    .githooks/check_git_history.sh 'HEAD^!'
+)
+
+# A missing revision must fail and name the range, so an incomplete checkout cannot pass
+# without checking anything.
+(
+    cd "$repository"
+    if .githooks/check_git_history.sh 'missing-ref..HEAD' > "$temporary_dir/range-error" 2>&1; then
+        printf 'Expected failure for a range with a missing revision\n' >&2
+        exit 1
+    fi
+    if ! grep -F 'missing-ref..HEAD' "$temporary_dir/range-error" >/dev/null; then
+        printf 'Expected the error to name the range\n' >&2
+        exit 1
+    fi
 )

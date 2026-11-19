@@ -4,4 +4,10 @@ set -euo pipefail
 git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
 
 root=$(git rev-parse --show-toplevel)
+
+# Dependabot writes its own subject and body; the policy cannot shape them.
+case "${GIT_AUTHOR_EMAIL:-}" in
+    *'dependabot[bot]@users.noreply.github.com') exit 0 ;;
+esac
+
 exec "$root/.githooks/check_commit_message.sh" "$1"
