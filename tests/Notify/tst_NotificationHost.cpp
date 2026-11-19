@@ -769,7 +769,7 @@ private Q_SLOTS:
         QQmlEngine engine;
         const QDir source(QString::fromUtf8(QT_TESTCASE_SOURCEDIR));
         QQmlComponent component(&engine,
-            QUrl::fromLocalFile(source.filePath(u"../manual/notify/Main.qml"_s)));
+            QUrl::fromLocalFile(source.filePath(u"../manual/Notify/Main.qml"_s)));
         QScopedPointer<QObject> root(component.createWithInitialProperties({
             { u"notifications"_s, QVariant::fromValue(&manager) }
         }));
@@ -792,7 +792,7 @@ private Q_SLOTS:
         QQmlEngine engine;
         const QDir source(QString::fromUtf8(QT_TESTCASE_SOURCEDIR));
         QQmlComponent component(&engine,
-            QUrl::fromLocalFile(source.filePath(u"../manual/notify/Main.qml"_s)));
+            QUrl::fromLocalFile(source.filePath(u"../manual/Notify/Main.qml"_s)));
         QScopedPointer<QObject> root(component.createWithInitialProperties({
             { u"notifications"_s, QVariant::fromValue(&manager) }
         }));
