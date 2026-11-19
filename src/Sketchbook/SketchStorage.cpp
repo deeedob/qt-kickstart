@@ -22,6 +22,32 @@ struct glz::meta<App::Canvas::Background>
     static constexpr auto value = enumerate("plain", Plain, "dots", Dots, "ruled", Ruled);
 };
 
+// QPointF keeps its coordinates private, so the JSON shape is written explicitly.
+namespace App::Sketchbook {
+
+struct JsonPoint
+{
+    double x = 0.0;
+    double y = 0.0;
+};
+
+constexpr auto readPoint = [](QPointF &point, const JsonPoint &json) {
+    point = QPointF(json.x, json.y);
+};
+
+constexpr auto writePoint = [](const QPointF &point) {
+    return JsonPoint{ .x = point.x(), .y = point.y() };
+};
+
+} // namespace App::Sketchbook
+
+template <>
+struct glz::meta<QPointF>
+{
+    [[maybe_unused]] static constexpr auto
+        value = glz::custom<App::Sketchbook::readPoint, App::Sketchbook::writePoint>;
+};
+
 using namespace Qt::StringLiterals;
 
 Q_STATIC_LOGGING_CATEGORY(lcStorage, "app.storage")

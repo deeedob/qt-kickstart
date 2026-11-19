@@ -2,6 +2,7 @@
 
 #include "CanvasStore.hpp"
 
+#include <QtCore/QPointF>
 #include <QtCore/QPointer>
 #include <QtGui/QColor>
 #include <QtQuick/QQuickItem>
@@ -45,7 +46,7 @@ private:
     QPointer<CanvasStore> m_store;
     QColor m_penColor = Qt::black;
     double m_penWidth = 4.0;
-    std::vector<Shapes::Point> m_live;
+    std::vector<QPointF> m_live;
     // Kept alive so a freed stroke's address cannot be reused and fool updatePaintNode()'s check.
     Sketch m_rendered;
 };

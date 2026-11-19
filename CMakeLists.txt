@@ -49,7 +49,6 @@ set(QT_QML_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/qml")
 find_package(cpptrace CONFIG REQUIRED)
 find_package(glaze CONFIG REQUIRED) # demo
 
-add_subdirectory(libs/Shapes) # demo
 add_subdirectory(tools/icon-generator)
 add_subdirectory(src)
 if(BUILD_TESTING)

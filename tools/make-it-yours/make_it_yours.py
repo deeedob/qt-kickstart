@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-DEMO_FOLDERS = ["libs/Shapes", "src/Canvas", "src/Sketchbook", "tests/Canvas", "tests/Sketchbook", "tests/manual/Showcase"]
+DEMO_FOLDERS = ["src/Canvas", "src/Sketchbook", "tests/Canvas", "tests/Sketchbook", "tests/manual/Showcase"]
 DEMO_DEPENDENCIES = ["glaze"]
 GUIDE_PATHS = ["docs", ".github/workflows/docs.yml"]
 SOURCE_SUFFIXES = {".cpp", ".hpp", ".h", ".qml", ".js", ".cmake", ".in"}
@@ -226,7 +226,7 @@ def collect_plan():
     prefix = ask("QML prefix and C++ namespace", "App",
                  r"[A-Z][A-Za-z0-9]*", "Start with an upper-case letter, then letters or digits.")
     return Plan(name, display_name, bundle_id, description, holder, prefix,
-                remove_demo=confirm("Remove the demo app (canvas, sketchbook, libs/Shapes)?"),
+                remove_demo=confirm("Remove the demo app (canvas, sketchbook)?"),
                 remove_guide=confirm("Remove the guide (docs/) and start a new README?"),
                 remove_script=confirm("Delete this script when done?"))
 

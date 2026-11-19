@@ -17,11 +17,6 @@ namespace {
     constexpr double MiterLimit = 2.0;
     constexpr double MinPointDistance = 1.5;
 
-    QPointF toQt(Shapes::Point point)
-    {
-        return { point.x, point.y };
-    }
-
     QPointF unit(QPointF vector)
     {
         const double length = std::hypot(vector.x(), vector.y());
@@ -34,16 +29,16 @@ namespace {
     }
 
     // Two vertices per point, offset along the miter of the adjoining segments, so corners stay sharp.
-    QSGGeometryNode *createStrokeNode(std::span<const Shapes::Point> points, const QColor &color,
+    QSGGeometryNode *createStrokeNode(std::span<const QPointF> points, const QColor &color,
         double width)
     {
         const double half = width / 2.0;
         // A single point, from a click, becomes a dot.
-        std::vector<Shapes::Point> dot;
+        std::vector<QPointF> dot;
         if (points.size() == 1) {
             dot = {
-                { .x = points[0].x - half, .y = points[0].y },
-                { .x = points[0].x + half, .y = points[0].y }
+                { points[0].x() - half, points[0].y() },
+                { points[0].x() + half, points[0].y() }
             };
             points = dot;
         }
@@ -58,9 +53,9 @@ namespace {
             // A closed stroke wraps around; an open one has no segment before its start.
             const auto previous = i > 0 ? points[i - 1] : closed ? points[count - 2] : points[i];
             const auto next = i + 1 < count ? points[i + 1] : closed ? points[1] : points[i];
-            const auto point = toQt(points[i]);
-            auto in = unit(point - toQt(previous));
-            auto out = unit(toQt(next) - point);
+            const auto point = points[i];
+            auto in = unit(point - previous);
+            auto out = unit(next - point);
             if (in.isNull())
                 in = out;
             if (out.isNull())
@@ -144,10 +139,7 @@ void StrokeItem::setPenWidth(double width)
 void StrokeItem::mousePressEvent(QMouseEvent *event)
 {
     forceActiveFocus(Qt::MouseFocusReason);
-    const auto position = event->position();
-    m_live = {
-        { .x = position.x(), .y = position.y() }
-    };
+    m_live = { event->position() };
     // A drag draws: a surrounding Flickable must not take it over to scroll.
     setKeepMouseGrab(true);
     update();
@@ -156,9 +148,9 @@ void StrokeItem::mousePressEvent(QMouseEvent *event)
 void StrokeItem::mouseMoveEvent(QMouseEvent *event)
 {
     const auto position = event->position();
-    if (m_live.empty() || QLineF(toQt(m_live.back()), position).length() < MinPointDistance)
+    if (m_live.empty() || QLineF(m_live.back(), position).length() < MinPointDistance)
         return;
-    m_live.push_back({ .x = position.x(), .y = position.y() });
+    m_live.push_back(position);
     update();
 }
 
@@ -167,7 +159,7 @@ void StrokeItem::mouseReleaseEvent(QMouseEvent *)
     QList<QPointF> points;
     points.reserve(static_cast<qsizetype>(m_live.size()));
     for (const auto point : m_live)
-        points.append(toQt(point));
+        points.append(point);
     m_live.clear();
     update();
     Q_EMIT strokeFinished(points);

@@ -1,17 +1,9 @@
 #include "CanvasStore.hpp"
 
-#include <Sketchbook/SketchListModel.hpp>
-
 #include <QtCore/QLoggingCategory>
-#include <QtCore/QRectF>
 
 #include <algorithm>
-#include <array>
-#include <cmath>
 #include <memory>
-#include <numbers>
-#include <ranges>
-#include <string_view>
 #include <variant>
 
 Q_STATIC_LOGGING_CATEGORY(lcCanvas, "app.canvas")
@@ -21,26 +13,9 @@ namespace App::Canvas {
 namespace {
 
     constexpr std::size_t MaxHistory = 100;
-    // Real shapes score above 0.9, scribbles and open curves below 0.8.
-    constexpr double SnapScore = 0.85;
-
-    struct NamedShape
-    {
-        std::string_view name;
-        Shape shape;
-    };
-    constexpr std::array Shapes{
-        NamedShape{ .name = "circle",    .shape = Shape::Circle    },
-        NamedShape{ .name = "rectangle", .shape = Shape::Rectangle },
-        NamedShape{ .name = "triangle",  .shape = Shape::Triangle  },
-    };
 
     namespace Actions {
         struct AddStroke
-        {
-            StrokePtr stroke;
-        };
-        struct ReplaceLastStroke
         {
             StrokePtr stroke;
         };
@@ -53,8 +28,7 @@ namespace {
         };
     } // namespace Actions
 
-    using Action = std::variant<Actions::AddStroke, Actions::ReplaceLastStroke, Actions::Clear,
-        Actions::SetPage>;
+    using Action = std::variant<Actions::AddStroke, Actions::Clear, Actions::SetPage>;
 
     template <typename... Fs>
     struct Overloaded : Fs...
@@ -67,10 +41,6 @@ namespace {
         std::visit(
             Overloaded{
                 [&](const Actions::AddStroke &add) { sketch.strokes.push_back(add.stroke); },
-                [&](const Actions::ReplaceLastStroke &replace) {
-                    if (!sketch.strokes.empty())
-                        sketch.strokes.back() = replace.stroke;
-                },
                 [&](Actions::Clear) { sketch.strokes.clear(); },
                 [&](const Actions::SetPage &set) { sketch.page = set.page; },
             },
@@ -78,50 +48,10 @@ namespace {
         return sketch;
     }
 
-    QRectF bounds(std::span<const Shapes::Point> points)
-    {
-        const auto xBounds = std::ranges::minmax(points | std::views::transform(&Shapes::Point::x));
-        const auto yBounds = std::ranges::minmax(points | std::views::transform(&Shapes::Point::y));
-        return { QPointF(xBounds.min, yBounds.min), QPointF(xBounds.max, yBounds.max) };
-    }
-
-    // The clean outline of a recognized shape. Drawn into a unit square, it is also the template.
-    std::vector<Shapes::Point> idealShape(std::string_view name, const QRectF &box)
-    {
-        const auto at = [&](double x, double y) {
-            return Shapes::Point{ .x = box.left() + (x * box.width()),
-                .y = box.top() + (y * box.height()) };
-        };
-        if (name == "rectangle")
-            return { at(0, 0), at(1, 0), at(1, 1), at(0, 1), at(0, 0) };
-        if (name == "triangle")
-            return { at(0, 1), at(0.5, 0), at(1, 1), at(0, 1) };
-        std::vector<Shapes::Point> circle;
-        for (int i = 0; i <= 64; ++i) {
-            const double angle = 2.0 * std::numbers::pi * i / 64.0;
-            circle.push_back(at(0.5 + (0.5 * std::cos(angle)), 0.5 + (0.5 * std::sin(angle))));
-        }
-        return circle;
-    }
-
-    // The templates are polygons with only a few points; resampling spreads them out.
-    Shapes::Recognizer basicShapes()
-    {
-        Shapes::Recognizer recognizer;
-        for (const auto &[name, shape] : Shapes) {
-            auto outline = idealShape(name, QRectF(0, 0, 1, 1));
-            recognizer.addTemplate(std::string(name), outline);
-            // People draw both clockwise and counterclockwise.
-            std::ranges::reverse(outline);
-            recognizer.addTemplate(std::string(name), outline);
-        }
-        return recognizer;
-    }
-
 } // namespace
 
 CanvasStore::CanvasStore(QObject *parent)
-    : QObject(parent), m_recognizer(basicShapes())
+    : QObject(parent)
 {
 }
 
@@ -190,47 +120,16 @@ int CanvasStore::thickness() const
     return sketch().page.thickness;
 }
 
-bool CanvasStore::snapShapes() const
-{
-    return m_snapShapes;
-}
-
-void CanvasStore::setSnapShapes(bool snap)
-{
-    if (snap == m_snapShapes)
-        return;
-    m_snapShapes = snap;
-    qCDebug(lcCanvas) << "Shape snapping" << (snap ? "enabled" : "disabled");
-    Q_EMIT snapShapesChanged();
-}
-
 void CanvasStore::addStroke(const QList<QPointF> &points, const QColor &color, double width)
 {
     if (points.isEmpty())
         return;
-    const auto toPoint = [](QPointF p) {
-        return Shapes::Point{ .x = p.x(), .y = p.y() };
-    };
     auto stroke = std::make_shared<const Stroke>(Stroke{
-        .points = points | std::views::transform(toPoint) | std::ranges::to<std::vector>(),
+        .points = { points.cbegin(), points.cend() },
         .color = color.name().toStdString(),
         .width = std::clamp(width, 1.0, 36.0),
     });
     dispatch(reduce(sketch(), Actions::AddStroke{ stroke }));
-
-    if (!m_snapShapes)
-        return;
-    const auto match = m_recognizer.recognize(stroke->points);
-    if (!match || match->score < SnapScore)
-        return;
-    qCDebug(lcCanvas) << "Snapping to" << match->name << "with score" << match->score;
-    dispatch(reduce(sketch(),
-        Actions::ReplaceLastStroke{ std::make_shared<const Stroke>(Stroke{
-            .points = idealShape(match->name, bounds(stroke->points)),
-            .color = stroke->color,
-            .width = stroke->width,
-        }) }));
-    Q_EMIT shapeSnapped(std::ranges::find(Shapes, match->name, &NamedShape::name)->shape);
 }
 
 void CanvasStore::clear()

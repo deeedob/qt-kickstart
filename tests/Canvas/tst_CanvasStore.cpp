@@ -6,27 +6,12 @@
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 
-#include <cmath>
-#include <numbers>
-
 using namespace Qt::StringLiterals;
 using App::Canvas::Background;
 using App::Canvas::CanvasStore;
-using App::Canvas::Shape;
 using App::Canvas::Stroke;
 
 namespace {
-
-QList<QPointF> wobblyCircle(QPointF center, double radius)
-{
-    QList<QPointF> points;
-    for (int i = 0; i <= 40; ++i) {
-        const double angle = 2.0 * std::numbers::pi * i / 40.0;
-        const double wobble = (i % 2 == 0) ? 3.0 : -3.0;
-        points.append(center + QPointF(std::cos(angle), std::sin(angle)) * (radius + wobble));
-    }
-    return points;
-}
 
 QList<QPointF> zigzag()
 {
@@ -51,7 +36,6 @@ private Q_SLOTS:
     void addStrokeRecordsAnEdit()
     {
         CanvasStore store;
-        store.setSnapShapes(false);
         QSignalSpy edited(&store, &CanvasStore::edited);
 
         store.addStroke(
@@ -63,7 +47,7 @@ private Q_SLOTS:
 
         QCOMPARE(store.sketch().strokes.size(), 1);
         QCOMPARE(store.sketch().strokes.front()->color, "#ff0000");
-        QCOMPARE(store.sketch().strokes.front()->points.back(), (Shapes::Point{ .x = 3, .y = 4 }));
+        QCOMPARE(store.sketch().strokes.front()->points.back(), QPointF(3, 4));
         QVERIFY(store.canUndo());
         QCOMPARE(edited.count(), 1);
     }
@@ -126,53 +110,16 @@ private Q_SLOTS:
         QCOMPARE(edited.count(), 0);
     }
 
-    void recognizedShapesSnapAndUndoKeepsTheRawStroke()
-    {
-        CanvasStore store;
-        const auto drawn = wobblyCircle({ 100, 100 }, 50);
-
-        store.addStroke(drawn, Qt::black);
-
-        QCOMPARE(store.sketch().strokes.size(), 1);
-        for (const auto point : store.sketch().strokes.front()->points)
-            QVERIFY(qAbs(std::hypot(point.x - 100.0, point.y - 100.0) - 53.0) < 0.5);
-        store.undo();
-        QCOMPARE(store.sketch().strokes.front()->points.size(), drawn.size());
-    }
-
-    void aSnapReportsTheShape()
-    {
-        CanvasStore store;
-        QSignalSpy snapped(&store, &CanvasStore::shapeSnapped);
-
-        store.addStroke(wobblyCircle({ 100, 100 }, 50), Qt::black);
-        store.addStroke(zigzag(), Qt::black);
-
-        QCOMPARE(snapped.count(), 1);
-        QCOMPARE(snapped.front().front().value<Shape>(), Shape::Circle);
-    }
-
-    void unrecognizedStrokesStayAsDrawn()
+    void strokesAreKeptAsDrawn()
     {
         CanvasStore store;
         store.addStroke(zigzag(), Qt::black);
         QCOMPARE(store.sketch().strokes.front()->points.size(), zigzag().size());
     }
 
-    void snappingCanBeTurnedOff()
+    void historyLogTransitions()
     {
         CanvasStore store;
-        store.setSnapShapes(false);
-        const auto drawn = wobblyCircle({ 100, 100 }, 50);
-        store.addStroke(drawn, Qt::black);
-        QCOMPARE(store.sketch().strokes.front()->points.size(), drawn.size());
-    }
-
-    void snappingAndHistoryLogTransitions()
-    {
-        CanvasStore store;
-        QTest::ignoreMessage(QtDebugMsg, QRegularExpression(u"Shape snapping disabled"_s));
-        store.setSnapShapes(false);
         store.addStroke(zigzag(), Qt::black);
         QTest::ignoreMessage(QtDebugMsg, QRegularExpression(u"Undo.*"_s));
         store.undo();
@@ -190,8 +137,6 @@ private Q_SLOTS:
     void strokesKeepTheirWidth()
     {
         CanvasStore store;
-        store.setSnapShapes(false);
-
         store.addStroke(zigzag(), Qt::black, 9.0);
 
         QCOMPARE(store.sketch().strokes.front()->width, 9.0);
@@ -200,7 +145,6 @@ private Q_SLOTS:
     void wideStrokesAndPointCountsFollowHistory()
     {
         CanvasStore store;
-        store.setSnapShapes(false);
         store.addStroke(zigzag(), Qt::black, 36.0);
         QCOMPARE(store.sketch().strokes.front()->width, 36.0);
         QCOMPARE(store.pointCount(), 5);
@@ -243,7 +187,6 @@ private Q_SLOTS:
     void resizingKeepsStrokeCoordinates()
     {
         CanvasStore store;
-        store.setSnapShapes(false);
         store.addStroke(zigzag(), Qt::black);
         const auto points = store.sketch().strokes.front()->points;
         store.setPageSize(800, 600);

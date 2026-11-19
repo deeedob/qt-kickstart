@@ -112,17 +112,6 @@ Page {
                     color: Theme.mutedText
                 }
 
-                Switch {
-                    Layout.leftMargin: Theme.spacing
-                    text: root.width < 600 ? "" : qsTr("Snap shapes")
-                    Accessible.name: qsTr("Snap shapes")
-                    ToolTip.text: qsTr("Snap shapes")
-                    ToolTip.visible: hovered && text === ""
-                    ToolTip.delay: 600
-                    checked: root.store.snapShapes
-                    onToggled: root.store.snapShapes = checked
-                }
-
                 Item {
                     Layout.fillWidth: true
                 }
@@ -270,7 +259,7 @@ Page {
     Label {
         anchors.centerIn: viewport
         visible: root.store.empty
-        text: qsTr("Draw here. Circles, rectangles and triangles snap into shape.")
+        text: qsTr("Draw here.")
         color: Theme.mutedText
     }
 
@@ -312,58 +301,6 @@ Page {
             text: qsTr("Fit canvas to window")
             visible: zoomButton.hovered
             delay: 600
-        }
-    }
-
-    Label {
-        id: snapHint
-
-        objectName: "snapHint"
-        anchors.horizontalCenter: viewport.horizontalCenter
-        anchors.bottom: viewport.bottom
-        anchors.bottomMargin: Theme.spacing
-        padding: Theme.spacing / 2
-        opacity: 0
-        background: Rectangle {
-            radius: Theme.radius
-            color: Theme.surface
-            border.color: Theme.border
-        }
-
-        SequentialAnimation on opacity {
-            id: fade
-
-            running: false
-            NumberAnimation {
-                to: 1
-                duration: 120
-            }
-            PauseAnimation {
-                duration: 1200
-            }
-            NumberAnimation {
-                to: 0
-                duration: 400
-            }
-        }
-    }
-
-    Connections {
-        target: root.store
-
-        function onShapeSnapped(shape: int): void {
-            switch (shape) {
-            case Canvas.Shape.Circle:
-                snapHint.text = qsTr("Snapped to a circle");
-                break;
-            case Canvas.Shape.Rectangle:
-                snapHint.text = qsTr("Snapped to a rectangle");
-                break;
-            case Canvas.Shape.Triangle:
-                snapHint.text = qsTr("Snapped to a triangle");
-                break;
-            }
-            fade.restart();
         }
     }
 

@@ -102,8 +102,8 @@ file(GLOB _app_copyrights "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/
 foreach(_file IN LISTS _app_copyrights)
     cmake_path(GET _file PARENT_PATH _dir)
     cmake_path(GET _dir FILENAME _port)
-    # The test framework and vcpkg's build helpers are not shipped.
-    if(NOT _port MATCHES "^(catch2|vcpkg-.*)$")
+    # vcpkg's build helpers are not shipped.
+    if(NOT _port MATCHES "^vcpkg-.*$")
         app_add_notice(${_port} "${_file}")
     endif()
 endforeach()

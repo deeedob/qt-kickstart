@@ -27,7 +27,6 @@ class CanvasStore : public QObject
     Q_PROPERTY(App::Canvas::Background background READ background NOTIFY changed FINAL)
     Q_PROPERTY(int spacing READ spacing NOTIFY changed FINAL)
     Q_PROPERTY(int thickness READ thickness NOTIFY changed FINAL)
-    Q_PROPERTY(bool snapShapes READ snapShapes WRITE setSnapShapes NOTIFY snapShapesChanged FINAL)
 
 public:
     explicit CanvasStore(QObject *parent = nullptr);
@@ -46,10 +45,7 @@ public:
     [[nodiscard]] Background background() const;
     [[nodiscard]] int spacing() const;
     [[nodiscard]] int thickness() const;
-    [[nodiscard]] bool snapShapes() const;
-    void setSnapShapes(bool snap);
 
-    // A recognized shape is replaced by its clean version, as a second undoable step.
     Q_INVOKABLE void addStroke(const QList<QPointF> &points, const QColor &color,
         double width = 4.0);
     Q_INVOKABLE void clear();
@@ -63,8 +59,6 @@ Q_SIGNALS:
     void changed();
     // User edits only, including undo and redo: what needs saving.
     void edited();
-    void snapShapesChanged();
-    void shapeSnapped(App::Canvas::Shape shape);
     void historyMoved(bool redo);
 
 private:
@@ -73,8 +67,6 @@ private:
 
     std::vector<Sketch> m_history{ Sketch{} };
     std::size_t m_current = 0;
-    Shapes::Recognizer m_recognizer;
-    bool m_snapShapes = true;
 };
 
 } // namespace App::Canvas

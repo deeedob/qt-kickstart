@@ -1,8 +1,7 @@
 #pragma once
 
-#include <Shapes/Recognizer.h>
-
 #include <QtCore/QObject>
+#include <QtCore/QPointF>
 #include <QtCore/QtTypes>
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -18,12 +17,9 @@ QML_NAMED_ELEMENT(Canvas)
 enum class Background { Plain, Dots, Ruled };
 Q_ENUM_NS(Background)
 
-enum class Shape : quint8 { Circle, Rectangle, Triangle };
-Q_ENUM_NS(Shape)
-
 struct Stroke
 {
-    std::vector<Shapes::Point> points;
+    std::vector<QPointF> points;
     std::string color;
     double width = 4.0;
 };

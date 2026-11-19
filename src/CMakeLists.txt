@@ -1,6 +1,6 @@
 # One folder and one QML module per feature, C++ and QML side by side. Dependencies point one way:
 #   controls     the design system, knows no feature
-#   canvas       drawing (Flux), uses libs/Shapes # demo
+#   canvas       drawing (Flux) # demo
 #   sketchbook   the list of sketches (MVVM), uses canvas # demo
 #   app          the executable: composition root, logging, crash handling
 

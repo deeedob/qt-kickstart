@@ -101,7 +101,6 @@ int main(int argc, char **argv)
     }
     if (!click(window, button(window, u"New sketch"_s)))
         return 1;
-    canvas.setSnapShapes(false);
     canvas.addStroke(
         {
             { 150, 180 },

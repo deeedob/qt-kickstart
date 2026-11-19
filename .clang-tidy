@@ -62,4 +62,4 @@ CheckOptions:
   bugprone-suspicious-include.IgnoredRegex: "^.*[mM][oO][cC].*$"
 
 # Diagnose our own headers, never Qt's or vcpkg's.
-HeaderFilterRegex: "/(libs|src|tests)/"
+HeaderFilterRegex: "/(src|tests)/"

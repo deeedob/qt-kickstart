@@ -15,7 +15,7 @@ target_include_directories(app_canvas
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/..>
 )
 target_link_libraries(app_canvas
-    PUBLIC Qt::Quick Shapes::Shapes
+    PUBLIC Qt::Quick
     PRIVATE app_controls
 )
 app_target_defaults(app_canvas)

@@ -20,8 +20,8 @@ SketchDocument twoStrokes()
         .name = "Garden",
         .strokes = {
             std::make_shared<const Stroke>(Stroke{
-                .points = { { .x = 1, .y = 2 }, { .x = 3.5, .y = 4 } }, .color = "#ff0000" }),
-            std::make_shared<const Stroke>(Stroke{ .points = { { .x = 0, .y = 0 } }, .color = "#000000" }),
+                .points = { { 1, 2 }, { 3.5, 4 } }, .color = "#ff0000" }),
+            std::make_shared<const Stroke>(Stroke{ .points = { { 0, 0 } }, .color = "#000000" }),
         },
         .page = { .width = 1200, .height = 1600, .background = Background::Dots,
             .spacing = 24, .thickness = 3 },
@@ -52,7 +52,7 @@ private Q_SLOTS:
 
         QCOMPARE(document.name, "Garden");
         QCOMPARE(document.strokes.size(), 2);
-        QCOMPARE(document.strokes.front()->points.back(), (Shapes::Point{ .x = 3.5, .y = 4 }));
+        QCOMPARE(document.strokes.front()->points.back(), QPointF(3.5, 4));
         QCOMPARE(document.strokes.front()->color, "#ff0000");
         QCOMPARE(document.strokes.front()->width, 4.0);
         QCOMPARE(document.page.width, 1200);

@@ -38,9 +38,6 @@ TestCase {
         compare(Canvas.Background.Plain, 0);
         compare(Canvas.Background.Dots, 1);
         compare(Canvas.Background.Ruled, 2);
-        compare(Canvas.Shape.Circle, 0);
-        compare(Canvas.Shape.Rectangle, 1);
-        compare(Canvas.Shape.Triangle, 2);
     }
 
     function test_dragReportsTheDrawnPoints(): void {
