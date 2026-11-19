@@ -175,9 +175,9 @@ int main(int argc, char **argv)
         .severity = App::Notify::Severity::Warning,
         .presentation = App::Notify::Presentation::Decision,
         .actions = {
-            { .text = u"Retry saving"_s },
-            { .text = u"Keep editing"_s },
-            { .text = u"Discard changes"_s },
+            { .id = u"retry"_s, .text = u"Retry saving"_s },
+            { .id = u"keep"_s, .text = u"Keep editing"_s },
+            { .id = u"discard"_s, .text = u"Discard changes"_s },
         },
     }, &canvas);
     if (!decision || !save(window, output, u"notify-decision.png"_s))

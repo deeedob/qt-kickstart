@@ -100,12 +100,13 @@ class TemplateSetupTest(unittest.TestCase):
 
     def test_demo_removal_keeps_notification_injection_and_dependencies(self):
         main = self.copy("src/App/Main.qml")
-        composition = self.copy("src/App/main.cpp")
+        runtime = self.copy("src/App/ApplicationRuntime.cpp")
         cmake = self.copy("src/App/CMakeLists.txt")
         self.copy("vcpkg.json")
         setup.remove_demo()
         self.assertIn('required property NotificationManager notifications', main.read_text())
-        self.assertIn('"notifications"_L1', composition.read_text())
+        self.assertIn('"notifications"_L1', runtime.read_text())
+        self.assertNotIn('"sketchbook"_L1', runtime.read_text())
         self.assertIn("app_notifyplugin", cmake.read_text())
         self.assertNotIn("SketchbookViewModel", main.read_text())
 

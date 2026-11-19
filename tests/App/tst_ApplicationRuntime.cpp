@@ -1,0 +1,113 @@
+#include <App/ApplicationRuntime.hpp>
+
+#include <App/AppController.hpp>
+#include <Canvas/CanvasStore.hpp>
+#include <Notify/NotificationManager.hpp>
+#include <Sketchbook/SketchbookViewModel.hpp>
+
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QSettings>
+#include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryDir>
+#include <QtGui/QFont>
+#include <QtGui/QFontDatabase>
+#include <QtGui/QGuiApplication>
+#include <QtQuick/QQuickWindow>
+#include <QtTest/QTest>
+
+using namespace Qt::StringLiterals;
+
+class tst_ApplicationRuntime : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        const int fontId = QFontDatabase::addApplicationFont(
+            u":/qt/qml/App/Controls/fonts/InterVariable.ttf"_s);
+        QVERIFY(fontId >= 0);
+        QGuiApplication::setFont(
+            QFont(QFontDatabase::applicationFontFamilies(fontId).constFirst()));
+    }
+
+    void init()
+    {
+        QTest::failOnWarning();
+        // The runtime resolves its paths from the standard locations, so the test
+        // must redirect them before it is constructed.
+        QStandardPaths::setTestModeEnabled(true);
+    }
+
+    void cleanup() { QStandardPaths::setTestModeEnabled(false); }
+
+    void ownsTheApplicationObjects()
+    {
+        App::ApplicationRuntime runtime;
+
+        QVERIFY(runtime.controller().buildDetails().gitSha().size() > 0);
+        QCOMPARE(runtime.notifications().count(), 0);
+        QVERIFY(!runtime.sketchbook().hasUnsavedChanges());
+        QVERIFY(runtime.canvas().isEmpty());
+    }
+
+    void loadsTheRootWindow()
+    {
+        App::ApplicationRuntime runtime;
+
+        QVERIFY(runtime.loadQml());
+
+        auto *window = qobject_cast<QQuickWindow *>(runtime.rootObject());
+        QVERIFY(window);
+        QCOMPARE(window->objectName(), QString());
+        QVERIFY(window->isVisible());
+    }
+
+    void usesTheConfiguredDirectories()
+    {
+        QTemporaryDir directory;
+        const auto dataDirectory = directory.filePath("data"_L1);
+        const auto settingsFile = directory.filePath("config/settings.ini"_L1);
+
+        {
+            App::ApplicationRuntime runtime{
+                App::ApplicationRuntime::Configuration{
+                                                       .dataDirectory = dataDirectory,
+                                                       .settingsFile = settingsFile,
+                                                       }
+            };
+            runtime.controller().setDarkTheme(true);
+            QVERIFY(QFileInfo(QDir(dataDirectory).filePath("logs"_L1)).exists());
+        }
+        // QSettings flushes when it is destroyed.
+        QVERIFY2(QFile::exists(settingsFile), qPrintable(settingsFile));
+        QSettings file(settingsFile, QSettings::IniFormat);
+        QCOMPARE(file.value("theme/dark"_L1).toBool(), true);
+    }
+
+    void resolvesTheDefaultLocations()
+    {
+        const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+        const QDir config(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+        const auto settingsFile = config.filePath("settings.ini"_L1);
+        // A previous run may have left a setting behind.
+        QSettings previous(settingsFile, QSettings::IniFormat);
+        previous.clear();
+
+        {
+            App::ApplicationRuntime runtime;
+            runtime.controller().setDarkTheme(true);
+            QVERIFY(runtime.controller().darkTheme());
+            QVERIFY(QDir(data.filePath("logs"_L1)).exists());
+        }
+        // QSettings flushes when it is destroyed.
+        QVERIFY2(QFile::exists(settingsFile), qPrintable(settingsFile));
+        QSettings file(settingsFile, QSettings::IniFormat);
+        QCOMPARE(file.value("theme/dark"_L1).toBool(), true);
+    }
+};
+
+QTEST_MAIN(tst_ApplicationRuntime)
+#include "tst_ApplicationRuntime.moc"
