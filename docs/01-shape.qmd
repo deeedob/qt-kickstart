@@ -1,45 +1,48 @@
-# Boundaries that hold {#sec-shape}
+# One direction for every dependency {#sec-shape}
 
 Good architecture is divide and conquer. Give each concern a home, then make the
 dependencies point one way. A small application stays easy to change; a larger one stays
 possible to test.
 
-## QML composes, C++ owns state {#sec-split}
+## QML shows, C++ owns {#sec-split}
 
 QML is where a person sees and acts. C++ owns state, rules, files, and work that must outlive
 a view. This split helps whenever a UI changes faster than its behaviour.
 
-Sketchbook's canvas declares the store it needs as a required property, then turns input into
-calls on it. The page never edits a sketch itself. This reduced example keeps the wiring and
-the two shortcuts, but leaves out the canvas and its toolbar from the real
-[CanvasPage.qml](https://github.com/deeedob/qt-kickstart/blob/main/src/Canvas/CanvasPage.qml):
+A view declares the store it needs as a required property and turns input into calls on it.
+The page never edits a sketch itself:
+
+::: {.adapted source="src/Canvas/CanvasPage.qml"}
 
 ```qml
-import App.Canvas
-import App.Controls
-
 // A Flux view: it shows the store's state and turns input into actions, never editing the sketch.
 Page {
     id: root
 
     required property CanvasStore store
 
+    // ... the toolbar, the paper and the zoom ...
+
+    ToolButton {
+        icon.source: Theme.icon("undo-2")
+        text: qsTr("Undo")
+        enabled: root.store.canUndo
+        onClicked: root.store.undo()
+    }
+
     Shortcut {
         sequences: [StandardKey.Undo]
         onActivated: root.store.undo()
     }
-
-    Shortcut {
-        sequences: [StandardKey.Redo]
-        onActivated: root.store.redo()
-    }
 }
 ```
 
+:::
+
 The store exposes a narrow, typed surface. QML can observe it and call its actions, but it
-does not reach into a sketch or mutate it directly. This reduced declaration keeps the members
-the page above uses, from the real
-[CanvasStore.hpp](https://github.com/deeedob/qt-kickstart/blob/main/src/Canvas/CanvasStore.hpp):
+does not reach into a sketch or mutate it directly:
+
+::: {.adapted source="src/Canvas/CanvasStore.hpp"}
 
 ```cpp
 class CanvasStore : public QObject
@@ -51,22 +54,21 @@ class CanvasStore : public QObject
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed FINAL)
 
 public:
-    explicit CanvasStore(QObject *parent = nullptr);
-
     [[nodiscard]] bool canUndo() const;
     Q_INVOKABLE void undo();
+    Q_INVOKABLE void redo();
 
 Q_SIGNALS:
     void changed();
 };
 ```
 
+:::
+
 A property that QML can bind to needs a `READ` function and a `NOTIFY` signal, so a change in
 C++ reaches the view without the view asking. An `Q_INVOKABLE` is a method QML may call.
 
 ::: {.more}
-**Template:** `src/Canvas/CanvasPage.qml`, `src/Canvas/CanvasStore.hpp`
-
 **Read more:** [Qt Quick best practices](https://doc.qt.io/qt-6/qtquick-bestpractices.html)
 :::
 
@@ -82,16 +84,6 @@ files or services.
 | Application | UI-facing state and commands | `SketchbookViewModel` |
 | Backend | files, network, devices | `SketchStorage` |
 
-Other projects name the same boundaries differently. The view is often the *presentation* or
-*UI* layer, the application layer is the *view model*, *controller* or *domain* layer, and the
-backend is the *business logic* or *service* layer. The names vary; the split does not.
-
-Not every target belongs to one layer. Notify is a service that several features use: it owns
-the notifications on screen and the decisions the user has to make, and it knows nothing about
-sketches or strokes. Sketchbook calls into it to report a failed save or to ask whether to
-retry, and the application calls into it to report a missing translation. It sits beside the
-features rather than above or below them.
-
 A clean split buys three things:
 
 - **Focus.** You work on one concern at a time, and the code in front of you is the code that
@@ -105,7 +97,9 @@ A clean split buys three things:
 **Read more:**
 [Exploring Model-View Design with Qt Quick](https://www.ics.com/blog/exploring-model-view-design-qt-quick),
 [Avoiding Pitfalls in a Qt Model-View-Delegate Project](https://www.ics.com/blog/avoid-pitfalls-when-developing-qt-model-view-delegate-project),
-[Why Separate UI from Business Logic](https://www.ics.com/blog/heres-why-you-should-separate-ui-business-logic-your-application)
+[Why Separate UI from Business Logic](https://www.ics.com/blog/heres-why-you-should-separate-ui-business-logic-your-application),
+[Presentation Domain Data Layering](https://martinfowler.com/bliki/PresentationDomainDataLayering.html),
+[Singleton Controllers in Times of Declarative QML](https://www.kdab.com/singleton-controllers-in-times-of-declarative-qml/)
 :::
 
 ## One-way flow {#sec-flow}
@@ -127,28 +121,9 @@ sequenceDiagram
 Because lower layers never know who listens, you can test them without a UI and replace the
 UI without touching them.
 
-A service such as Notify is used the same way. The caller posts a message down, and the
-answer comes back as a signal or a callback rather than as an upward call:
-
-```{mermaid}
-sequenceDiagram
-    participant VM as ViewModel (SketchbookViewModel)
-    participant N as Notify (NotificationManager)
-    participant V as View (NotificationHost.qml)
-    VM->>N: post(options, this, callback)
-    N-->>V: card (model row)
-    Note over V: the card shows the message
-    N-->>VM: callback(reason, actionId)
-```
-
-The callback fires when the user has answered, so the caller learns the outcome without
-Notify ever calling into it. The context object passed to `post()` says how long the
-notification is useful. It is the object that owns the work, not the notification itself, so a
-notification that must survive a page change gets a context that outlives it.
-
 ## Dependencies enforce the boundary {#sec-direction}
 
-Targets declare what they need, and the build refuses a dependency that points upward.
+Each target declares what it needs, and the build refuses a dependency that points upward.
 
 ```{mermaid}
 flowchart LR
@@ -160,32 +135,23 @@ flowchart LR
 ```
 
 The arrows show dependencies between targets, not the order in which signals travel. The
-application connects features; a feature never depends on the application. Notify sits beside
-the features: the application and Sketchbook both use it, and it uses only the controls, so
-it never learns who asked.
+application connects the features; a feature never depends on the application. Notify sits
+beside them: the application and Sketchbook both use it, and it uses only the controls, so it
+never learns who asked.
 
-The build says so in each feature's
-[CMakeLists.txt](https://github.com/deeedob/qt-kickstart/blob/main/src/Sketchbook/CMakeLists.txt).
-Sketchbook links Canvas and Notify, and Canvas links only Qt:
+Each feature declares its own needs in its own build file:
+
+::: {.snippet source="src/Sketchbook/CMakeLists.txt"}
 
 ```cmake
-target_link_libraries(app_sketchbook
-    PUBLIC app_canvas app_notify
-    PRIVATE glaze::glaze app_controls
-)
-
-target_link_libraries(app_canvas
-    PUBLIC Qt::Quick
-    PRIVATE app_controls
-)
-
-target_link_libraries(app_notify
-    PUBLIC Qt::Qml PRIVATE Qt::Quick app_controls
-)
+target_link_libraries(app_sketchbook\n    PUBLIC app_canvas app_notify
+    PRIVATE glaze::glaze app_controls\n)
 ```
 
-The blocks are from `src/Sketchbook/CMakeLists.txt`, `src/Canvas/CMakeLists.txt` and
-`src/Notify/CMakeLists.txt`. A target that tries to include a header from a target above it
+:::
+
+Sketchbook links Canvas and Notify. Canvas links no other feature, so it cannot reach back
+into the features that use it. A target that tries to include a header from a target above it
 fails to compile, so a broken rule stops the build instead of waiting for a code review.
 
 ::: {.callout-important}
@@ -197,7 +163,7 @@ move it down, or pass the dependency in from `main()`.
 :::
 
 ::: {.more}
-**Template:** `src/Sketchbook/CMakeLists.txt`, `src/Canvas/CMakeLists.txt`, `src/Notify/CMakeLists.txt`
+**Template:** `src/Canvas/CMakeLists.txt`, `src/Notify/CMakeLists.txt`
 :::
 
 ## Interfaces at the seams {#sec-interfaces}
@@ -225,85 +191,136 @@ In code from the wild you will also meet an `Abstract` prefix, as in `QAbstractI
 an `I` prefix, as in `ITransport`. Both are house styles of their projects. In your own code,
 pick the plain noun and stay consistent.
 
-An interface costs another concept to maintain. Sketchbook's storage tests use temporary
-directories, so a separate storage interface would not help them today. Add one when a real
-alternative makes the boundary easier to use or test.
-
 ::: {.more}
 **Read more:** [C++ Core Guidelines, NL.5](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#rl-name-type)
 :::
 
-## The composition root {#sec-composition-root}
+## One shape, many names {#sec-arch-names}
 
-The composition root is where concrete objects are created and connected. Sketchbook splits
-that job in two: an application runtime owns the objects, and a bootstrap hands them to QML.
-`main()` only puts the two together.
+The design in this chapter recurs across the industry under a handful of names. None of them
+asks you to build something different; they are labels for what you already have, and useful
+search terms for going deeper.
 
-The runtime owns the graph. It is deliberately not a `QObject`: it owns plain members and a
-few `QObject`s, and RAII already gives it a deterministic lifetime. Members are declared
-before their users, so they outlive them:
+- **Layered architecture** is the top-to-bottom sketch of @sec-layers: presentation, domain,
+  data access.
+- **Hexagonal architecture**, or ports and adapters, is @sec-interfaces applied everywhere:
+  the application speaks through ports, and the UI, a test harness, or a database plugs in as
+  an adapter. The boundary that matters is inside versus outside, not left versus right.
+- **The Onion Architecture** and the **Clean Architecture** redraw the same dependency rule as
+  concentric circles: dependencies point inward, the use cases sit at the centre, and the
+  framework is a detail at the edge that the centre never names.
 
-```cpp
-class ApplicationRuntime
-{
-public:
-    [[nodiscard]] Notify::NotificationManager &notifications() { return *m_notifications; }
-    [[nodiscard]] Canvas::CanvasStore &canvas() { return *m_canvas; }
-    [[nodiscard]] Sketchbook::SketchbookViewModel &sketchbook() { return *m_sketchbook; }
-
-private:
-    // Declared before their users, so they outlive them. Members are destroyed
-    // in reverse declaration order.
-    std::unique_ptr<Sketchbook::SketchStorage> m_storage;
-    std::unique_ptr<Canvas::CanvasStore> m_canvas;
-    std::unique_ptr<Notify::NotificationManager> m_notifications;
-    std::unique_ptr<Sketchbook::SketchbookViewModel> m_sketchbook;
-};
-```
-
-The bootstrap wires them into QML. It knows the runtime, and it hands each object to the
-view that asked for it:
-
-```cpp
-bool QmlBootstrap::load()
-{
-    m_engine->setInitialProperties({
-        { "notifications"_L1, QVariant::fromValue(&m_runtime.notifications()) },
-        { "sketchbook"_L1,    QVariant::fromValue(&m_runtime.sketchbook())    },
-        { "canvas"_L1,        QVariant::fromValue(&m_runtime.canvas())        },
-    });
-    m_engine->loadFromModule("App"_L1, "Main"_L1);
-    return true;
-}
-```
-
-`main()` stays this short, because it only owns the two and starts the event loop:
-
-```cpp
-int main(int argc, char *argv[])
-{
-    QGuiApplication application(argc, argv);
-
-    // Declared before the bootstrap, so the engine is destroyed first: QML holds
-    // non-owning references to the runtime's objects.
-    App::ApplicationRuntime runtime;
-    App::QmlBootstrap bootstrap(runtime);
-
-    if (!bootstrap.load())
-        return EXIT_FAILURE;
-
-    return QGuiApplication::exec();
-}
-```
-
-The notification manager is created once and handed to everyone who needs it: the view model
-posts into it, and the QML window reads it to show the cards. One object, several consumers,
-and no global to keep track of.
-
-Objects receive their dependencies through their constructor, so no global is needed. The
-engine is created last and destroyed first, so QML never sees an object that is already gone.
-A test can build the same runtime and hand it to the same bootstrap.
+Where these patterns govern how layers depend on each other, the patterns in @sec-patterns
+govern how a view and its state talk to each other.
 
 ::: {.more}
-**Template:** `src/App/main.cpp`, `src/App/ApplicationRuntime.hpp`, `src/App/QmlBootstrap.cpp`, `src/Canvas/CanvasStore.hpp`, `src/Canvas/CanvasPage.qml`, and `src/Notify/NotificationManager.hpp`
+**Read more:**
+[Hexagonal Architecture, the original 2005 article](https://alistair.cockburn.us/hexagonal-architecture/),
+[The Onion Architecture](https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/),
+[The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
+:::
+
+## The composition root {#sec-composition-root}
+
+The composition root is where the objects are created and connected. It has one job, and it
+does it in four steps: create the objects, name them for QML, let QML require them, and pass
+them on.
+
+```{mermaid}
+flowchart LR
+    M[main] --> R[runtime creates]
+    R --> S[setInitialProperties]
+    S --> Q[required property]
+    Q --> P[passed to the view]
+```
+
+`main()` creates the runtime and starts the event loop. It names no concrete type beyond the
+runtime itself:
+
+::: {.snippet source="src/App/main.cpp"}
+
+```cpp
+    App::ApplicationRuntime runtime;\n    if (!runtime.loadQml())\n        return EXIT_FAILURE;\n
+    return QGuiApplication::exec();
+```
+
+:::
+
+The runtime creates the objects and hands each one its dependencies through the constructor.
+Nothing is looked up later:
+
+::: {.adapted source="src/App/ApplicationRuntime.cpp"}
+
+```cpp
+ApplicationRuntime::ApplicationRuntime(const Configuration &configuration)
+{
+    // ...
+    m_notifications = std::make_unique<Notify::NotificationManager>();
+
+    const auto sketchDirectory = locations.data.filePath("sketches"_L1);
+    m_storage = std::make_unique<Sketchbook::SketchStorage>(sketchDirectory);
+    m_canvas = std::make_unique<Canvas::CanvasStore>();
+    m_sketchbook = std::make_unique<Sketchbook::SketchbookViewModel>(*m_storage, *m_canvas,
+        *m_notifications);
+```
+
+:::
+
+The runtime then names the objects for QML. The engine keeps the pointers without owning
+them, so the runtime has to outlive it:
+
+::: {.adapted source="src/App/ApplicationRuntime.cpp"}
+
+```cpp
+bool ApplicationRuntime::loadQml()
+{
+    // ...
+    m_engine->setInitialProperties({
+        { "notifications"_L1, QVariant::fromValue(m_notifications.get()) },
+        { "sketchbook"_L1,    QVariant::fromValue(m_sketchbook.get())    },
+        { "canvas"_L1,        QVariant::fromValue(m_canvas.get())        },
+    });
+    m_engine->loadFromModule("App"_L1, "Main"_L1);
+```
+
+:::
+
+QML receives them under those names. A required property the root window does not provide is
+a load-time error, not a surprise at runtime:
+
+::: {.adapted source="src/App/Main.qml"}
+
+```qml
+ApplicationWindow {
+    id: window
+
+    required property SketchbookViewModel sketchbook
+    required property CanvasStore canvas
+    required property NotificationManager notifications
+```
+
+:::
+
+The window passes each object to the view that needs it, and the view asks for it the same
+way:
+
+::: {.adapted source="src/App/Main.qml"}
+
+```qml
+    Component {
+        id: canvasPage
+
+        CanvasPage {
+            store: window.canvas
+        }
+    }
+```
+
+:::
+
+The composition root is the only place that knows the whole graph. Everything below it knows
+only what it was given.
+
+::: {.more}
+**Template:** `src/App/ApplicationRuntime.hpp`
 :::

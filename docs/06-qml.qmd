@@ -50,8 +50,9 @@ position and delegates instead of rebuilding everything.
 
 The sketchbook model exposes roles such as `name` and `strokeCount`. A delegate declares the
 roles it needs as required properties. This adapted example keeps the list and its delegate,
-but leaves out the extra row controls in the real
-[SketchbookPage.qml](https://github.com/deeedob/qt-kickstart/blob/main/src/Sketchbook/SketchbookPage.qml):
+but leaves out the extra row controls in the real file:
+
+::: {.adapted source="src/Sketchbook/SketchbookPage.qml"}
 
 ```qml
 ListView {
@@ -65,6 +66,8 @@ ListView {
     }
 }
 ```
+
+:::
 
 When a sketch is added, the C++ model announces the insertion before and after changing its
 data. The view can then create just the new delegate:

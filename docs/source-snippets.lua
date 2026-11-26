@@ -38,7 +38,9 @@ local function readMeta(meta)
 end
 
 local function sourceSnippet(div)
-  if not div.classes:includes("snippet") then
+  local isSnippet = div.classes:includes("snippet")
+  local isAdapted = div.classes:includes("adapted")
+  if not isSnippet and not isAdapted then
     return nil
   end
 
@@ -59,6 +61,16 @@ local function sourceSnippet(div)
     return fail(".snippet must contain one code block")
   end
   local block = div.content[1]
+
+  -- An adapted snippet keeps the hand-written, reduced code and only borrows the
+  -- file link, so the reader still finds the original without the excerpt having
+  -- to match the file word for word. It suits a pattern that spans a file.
+  if isAdapted then
+    local url = repoUrl .. "/blob/" .. branch .. "/" .. source
+    local caption = pandoc.Para({ pandoc.Link({ pandoc.Code(source) }, url, "Source excerpt") })
+    return pandoc.Div({ caption, block }, pandoc.Attr("", { "source-snippet" }))
+  end
+
   local bounds = {}
   for line in (block.text .. "\n"):gmatch("(.-)\n") do
     if line ~= "" then bounds[#bounds + 1] = line:gsub("\\n", "\n") end

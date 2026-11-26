@@ -70,8 +70,10 @@ same control follows the rest of the application when the theme changes.
 
 The controls module imports `QtQuick.Controls.Basic` as its fallback, so controls the app
 does not define still have an implementation. The following **adapted example** shows the
-module's essential shape; the actual [CMakeLists.txt](https://github.com/deeedob/qt-kickstart/blob/main/src/Controls/CMakeLists.txt)
-also lists the other controls, assets, and licenses:
+module's essential shape; the actual build file also lists the other controls, assets, and
+licenses:
+
+::: {.adapted source="src/Controls/CMakeLists.txt"}
 
 ```cmake
 qt_add_qml_module(app_controls
@@ -84,6 +86,8 @@ qt_add_qml_module(app_controls
         Theme.qml
 )
 ```
+
+:::
 
 The actual build gives style files resource aliases such as `Button.qml`, placing them at
 the module's root. Views import `App.Controls` instead of `QtQuick.Controls`. The style is
