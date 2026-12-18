@@ -1,9 +1,9 @@
 #include <ApplicationRuntime.hpp>
 
 #include <AppController.hpp>
-#include <Canvas/CanvasStore.hpp>
+#include <Canvas/CanvasStore.hpp> // demo
 #include <Notify/NotificationManager.hpp>
-#include <Sketchbook/SketchbookViewModel.hpp>
+#include <Sketchbook/SketchbookViewModel.hpp> // demo
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -49,8 +49,8 @@ private Q_SLOTS:
 
         QVERIFY(runtime.controller().buildDetails().gitSha().size() > 0);
         QCOMPARE(runtime.notifications().count(), 0);
-        QVERIFY(!runtime.sketchbook().hasUnsavedChanges());
-        QVERIFY(runtime.canvas().isEmpty());
+        QVERIFY(!runtime.sketchbook().hasUnsavedChanges()); // demo
+        QVERIFY(runtime.canvas().isEmpty()); // demo
     }
 
     void loadsTheRootWindow()

@@ -21,7 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-DEMO_FOLDERS = ["src/Canvas", "src/Sketchbook", "tests/Canvas", "tests/Sketchbook", "tests/manual/Showcase"]
+DEMO_PATHS = ["src/Canvas", "src/Sketchbook", "tests/Canvas", "tests/Sketchbook", "tests/manual/Showcase",
+              "tests/tst_CloseRecovery.cpp"]
 DEMO_DEPENDENCIES = ["glaze"]
 GUIDE_PATHS = ["docs", ".github/workflows/docs.yml"]
 SOURCE_SUFFIXES = {".cpp", ".hpp", ".h", ".qml", ".js", ".cmake", ".in"}
@@ -159,8 +160,8 @@ def remove_demo():
                   for f in source_files(tracked_files()))
     if removed == 0:
         raise Abort("found no demo markers. Has the template changed?")
-    for folder in DEMO_FOLDERS:
-        remove(folder)
+    for path in DEMO_PATHS:
+        remove(path)
     if (ROOT / "libs").is_dir() and not any((ROOT / "libs").iterdir()):
         (ROOT / "libs").rmdir()
 
@@ -238,7 +239,7 @@ def print_plan(plan):
     if plan.prefix != "App":
         print(f"  rename App to {plan.prefix} in QML, C++ namespaces, and generated include paths")
     if plan.remove_demo:
-        print(f"  remove {', '.join(DEMO_FOLDERS)}, the marked demo lines, and {', '.join(DEMO_DEPENDENCIES)}")
+        print(f"  remove {', '.join(DEMO_PATHS)}, the marked demo lines, and {', '.join(DEMO_DEPENDENCIES)}")
     if plan.remove_guide:
         print(f"  remove {', '.join(GUIDE_PATHS)} and replace README.md")
     if plan.remove_script:

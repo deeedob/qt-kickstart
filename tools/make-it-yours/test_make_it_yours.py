@@ -87,6 +87,19 @@ class TemplateSetupTest(unittest.TestCase):
         self.assertFalse((self.root / "tests/Canvas").exists())
         self.assertFalse((self.root / "tests/manual/Showcase").exists())
 
+    def test_demo_removal_removes_demo_parts_of_root_tests(self):
+        runtime = self.copy("tests/tst_ApplicationRuntime.cpp")
+        recovery = self.copy("tests/tst_CloseRecovery.cpp")
+        cmake = self.copy("tests/CMakeLists.txt")
+        self.copy("vcpkg.json")
+        setup.remove_demo()
+        self.assertNotIn("Sketchbook", runtime.read_text())
+        self.assertNotIn("Canvas", runtime.read_text())
+        self.assertIn("loadsTheRootWindow", runtime.read_text())
+        self.assertFalse(recovery.exists())
+        self.assertNotIn("tst_CloseRecovery", cmake.read_text())
+        self.assertIn("tst_ApplicationRuntime", cmake.read_text())
+
     def test_demo_removal_strips_sketchbook_error_state(self):
         main = self.copy("src/Main.qml")
         self.copy("vcpkg.json")
