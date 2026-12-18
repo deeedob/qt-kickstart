@@ -1,5 +1,5 @@
-#include <App/AppController.hpp>
 #include <App/Gen/BuildInfo.hpp>
+#include <AppController.hpp>
 #include <Canvas/CanvasStore.hpp>
 #include <Notify/NotificationManager.hpp>
 #include <Sketchbook/SketchStorage.hpp>

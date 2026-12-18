@@ -1,5 +1,5 @@
-#include <App/AppController.hpp>
-#include <App/ApplicationRuntime.hpp>
+#include <AppController.hpp>
+#include <ApplicationRuntime.hpp>
 #include <Canvas/CanvasStore.hpp>
 #include <Notify/Notification.hpp>
 #include <Notify/NotificationManager.hpp>

@@ -1,11 +1,104 @@
-# One folder and one QML module per feature, C++ and QML side by side. Dependencies point one way:
-#   controls     the design system, knows no feature
-#   canvas       drawing (Flux) # demo
-#   sketchbook   the list of sketches (MVVM), uses canvas # demo
-#   app          the executable: composition root, logging, crash handling
+# src/ is the root QML module: the composition root at the top, one folder and one QML module per
+# feature below it, C++ and QML side by side. Folder, namespace and URI nest the same way:
+# src/Notify is App::Notify and App.Notify. Dependencies point one way:
+#   Controls     the design system, knows no feature
+#   Notify       notifications, knows no feature
+#   Canvas       drawing (Flux) # demo
+#   Sketchbook   the list of sketches (MVVM), uses Canvas # demo
+#   (this file)  the root module and the executable: composition root, logging, crash handling
 
 add_subdirectory(Controls)
 add_subdirectory(Notify)
 add_subdirectory(Canvas) # demo
 add_subdirectory(Sketchbook) # demo
-add_subdirectory(App)
+
+qt_add_library(app_module STATIC)
+app_target_defaults(app_module)
+app_add_build_info(app_module)
+get_target_property(_build_info_header app_module APP_BUILD_INFO_HEADER)
+
+qt_add_qml_module(app_module
+    URI App
+    QML_FILES
+        AboutDialog.qml
+        Main.qml
+    SOURCES
+        AppController.cpp AppController.hpp
+        ApplicationRuntime.cpp ApplicationRuntime.hpp
+        LogSession.cpp LogSession.hpp
+        "${_build_info_header}"
+    RESOURCES
+        app.svg
+)
+target_include_directories(app_module PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(app_module
+    PUBLIC
+        Qt::Quick
+        app_notify
+        app_canvas # demo
+        app_sketchbook # demo
+    PRIVATE
+        cpptrace::cpptrace
+        app_controls
+        # Static QML plugin registration must reach every module consumer.
+        app_controlsplugin
+        app_notifyplugin
+        app_canvasplugin # demo
+        app_sketchbookplugin # demo
+)
+
+qt_add_translations(app_module
+    TS_FILE_BASE app
+    TS_FILE_DIR "${PROJECT_SOURCE_DIR}/i18n"
+    MERGE_QT_TRANSLATIONS
+    LUPDATE_OPTIONS -no-obsolete
+)
+
+qt_add_executable(app MACOSX_BUNDLE WIN32 main.cpp)
+app_target_defaults(app)
+app_set_icon(app app.svg)
+set_target_properties(app PROPERTIES OUTPUT_NAME "${PROJECT_NAME}")
+if(APPLE)
+    set_target_properties(app PROPERTIES
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${APP_BUNDLE_ID}"
+        MACOSX_BUNDLE_BUNDLE_NAME "${APP_DISPLAY_NAME}"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    )
+endif()
+
+target_link_libraries(app PRIVATE
+    # Nothing calls QtSvg directly, but the deploy tool only ships the SVG icon plugin with it.
+    Qt::Svg
+    app_module
+    app_moduleplugin
+)
+add_custom_target(run COMMAND app USES_TERMINAL VERBATIM)
+
+app_add_qt_notices()
+
+app_copy_notices(app)
+
+install(TARGETS app
+    BUNDLE DESTINATION .
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+app_archive_symbols(app)
+
+if(WIN32)
+    # The deploy tool knows Qt's DLLs but not vcpkg's.
+    install(FILES "$<TARGET_RUNTIME_DLLS:app>" DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    app_configure_appimage(app)
+    set(_extra_deploy_args INCLUDE_PLUGINS qwayland qsvg)
+endif()
+qt_generate_deploy_qml_app_script(
+    TARGET app
+    OUTPUT_SCRIPT _deploy_script
+    NO_UNSUPPORTED_PLATFORM_ERROR
+    NO_TRANSLATIONS
+    ${_extra_deploy_args}
+    DEPLOY_TOOL_OPTIONS $<$<PLATFORM_ID:Darwin>:-no-strip>
+)
+install(SCRIPT "${_deploy_script}")

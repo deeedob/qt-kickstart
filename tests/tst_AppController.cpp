@@ -1,5 +1,5 @@
-#include <App/AppController.hpp>
 #include <App/Gen/BuildInfo.hpp>
+#include <AppController.hpp>
 #include <Notify/Notification.hpp>
 #include <Notify/NotificationManager.hpp>
 

@@ -44,10 +44,11 @@ Report missing tools, skipped checks and warnings. Warnings are errors for proje
 
 ```
 libs/<name>/          separable library: include/<name>/ (public .h), src/, tests/
-src/<feature>/        one folder and one QML module per feature: C++ and QML together
+src/                  the root QML module App and the executable: main.cpp creates and wires
+                      every long-lived object
+src/<feature>/        one folder and one QML module App.<Feature> per feature: C++ and QML
 src/Controls/         the Qt Quick Controls style (QML module App.Controls) and Theme tokens
-src/App/              the executable: main.cpp creates and wires every long-lived object
-tests/<feature>/      tests for src/, mirroring its folders
+tests/                tests for src/, mirroring its folders
 cmake/                build helpers: app_target_defaults(), app_add_notice(), checks
 i18n/                 translations (.ts)
 external/vcpkg/       vcpkg as a git submodule: never edit
@@ -137,7 +138,7 @@ external/vcpkg/       vcpkg as a git submodule: never edit
 
 - A feature: `src/<feature>/` with `qt_add_qml_module(app_<feature> URI App.<Feature> STATIC
   ...)` and `app_target_defaults(app_<feature>)`, `add_subdirectory()` in `src/CMakeLists.txt`,
-  link `app_<feature>` and `app_<feature>plugin` in `src/App/CMakeLists.txt`, tests in
+  link `app_<feature>` and `app_<feature>plugin` to `app_module` there, tests in
   `tests/<feature>/`.
 - A dependency: add the port to `vcpkg.json`, `find_package(... CONFIG REQUIRED)` in the
   top-level `CMakeLists.txt`.

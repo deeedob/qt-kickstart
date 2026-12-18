@@ -1,6 +1,6 @@
-#include <App/ApplicationRuntime.hpp>
+#include <ApplicationRuntime.hpp>
 
-#include <App/AppController.hpp>
+#include <AppController.hpp>
 #include <Canvas/CanvasStore.hpp>
 #include <Notify/NotificationManager.hpp>
 #include <Sketchbook/SketchbookViewModel.hpp>

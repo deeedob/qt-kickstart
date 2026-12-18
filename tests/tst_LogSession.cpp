@@ -1,4 +1,4 @@
-#include <App/LogSession.hpp>
+#include <LogSession.hpp>
 
 #include <App/Gen/BuildInfo.hpp>
 

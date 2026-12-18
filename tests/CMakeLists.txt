@@ -1,4 +1,5 @@
-# Tests for src/, mirroring its folders. Libraries in libs/ carry their own tests.
+# Tests for src/, mirroring its folders: the root module's tests here, a feature's in its
+# folder. Libraries in libs/ carry their own tests.
 #   C++   Qt Test, one executable per class
 #   QML   Qt Quick Test, one tst_*.qml file per component, run by app_add_quick_test()
 
@@ -24,11 +25,26 @@ function(app_add_quick_test name)
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_FONTDIR=${PROJECT_SOURCE_DIR}/src/Controls/fonts")
 endfunction()
 
-add_subdirectory(App)
 add_subdirectory(Notify)
 add_subdirectory(Canvas) # demo
 add_subdirectory(Sketchbook) # demo
 add_subdirectory(Controls)
+
+app_add_qt_test(tst_LogSession SOURCES tst_LogSession.cpp LIBRARIES app_module)
+
+app_add_qt_test(tst_ApplicationRuntime SOURCES tst_ApplicationRuntime.cpp
+    LIBRARIES app_module app_moduleplugin)
+
+app_add_qt_test(tst_CloseRecovery SOURCES tst_CloseRecovery.cpp
+    LIBRARIES app_module app_moduleplugin)
+
+app_add_qt_test(tst_AppController
+    SOURCES
+        tst_AppController.cpp
+    LIBRARIES
+        app_module
+        app_moduleplugin
+)
 
 add_subdirectory(manual/Notify)
 add_subdirectory(manual/Showcase) # demo

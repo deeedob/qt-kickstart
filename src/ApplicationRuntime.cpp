@@ -1,7 +1,7 @@
 #include "ApplicationRuntime.hpp"
 
-#include <App/AppController.hpp>
-#include <App/LogSession.hpp>
+#include "AppController.hpp"
+#include "LogSession.hpp"
 
 #include <Notify/NotificationManager.hpp>
 

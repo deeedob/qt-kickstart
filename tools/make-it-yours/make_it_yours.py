@@ -247,7 +247,7 @@ def print_plan(plan):
 
 def apply(plan):
     set_identity(plan)
-    strip_marked(ROOT / "src/App/AboutDialog.qml", "template:begin", "template:end")
+    strip_marked(ROOT / "src/AboutDialog.qml", "template:begin", "template:end")
     if plan.remove_demo:
         print(f"Removed the demo ({remove_demo()} marked lines and blocks).")
     if plan.remove_guide:
