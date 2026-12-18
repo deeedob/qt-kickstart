@@ -17,10 +17,22 @@ jobs:
         os: [ubuntu-24.04, macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 360
+    defaults:
+      run:
+        # Qt's object paths under D:\a\<repo>\<repo>\build\vcpkg-buildtrees exceed the
+        # 260-character limit that MSVC enforces, so Windows builds from a drive letter.
+        working-directory: ${{ startsWith(matrix.os, 'windows') && 'Q:\' || github.workspace }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      - name: Map the workspace to a short drive
+        if: runner.os == 'Windows'
+        working-directory: ${{ github.workspace }}
+        run: |
+          subst Q: "$env:GITHUB_WORKSPACE"
+          git config --global --add safe.directory Q:/
 
       - uses: lukka/get-cmake@latest
 
