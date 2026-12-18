@@ -59,7 +59,7 @@ public:
     // The root object of the loaded window, or nullptr after a failed load.
     [[nodiscard]] QObject *rootObject() const;
 
-    [[nodiscard]] AppController &controller() { return *m_controller; }
+    [[nodiscard]] App::AppController &controller() { return *m_controller; }
     [[nodiscard]] Notify::NotificationManager &notifications() { return *m_notifications; }
 
     [[nodiscard]] Canvas::CanvasStore &canvas() { return *m_canvas; } // demo
