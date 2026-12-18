@@ -1,11 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="300" height="64" viewBox="0 0 300 64" role="img" aria-label="Read the guide">
-  <defs>
-    <linearGradient id="background" x2="1" y2="1">
-      <stop stop-color="#6259df"/>
-      <stop offset="1" stop-color="#4037a5"/>
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="298" height="62" rx="16" fill="url(#background)" stroke="#8e87ef"/>
-  <text x="128" y="39" fill="#fff" font-family="system-ui, sans-serif" font-size="20" font-weight="600" text-anchor="middle">Read the guide</text>
-  <path d="M242 25l7 7-7 7m-14-7h20" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1" y="1" width="298" height="62" rx="14" fill="#20212d" stroke="#676195"/>
+  <rect x="16" y="14" width="36" height="36" rx="9" fill="#373253"/>
+  <path d="M34 25c-2-2-5-2-9-1v13c4-1 7-1 9 1m0-13c2-2 5-2 9-1v13c-4-1-7-1-9 1m0-13v13" fill="none" stroke="#d5ccff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="143" y="39" fill="#f5f4ff" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="650" text-anchor="middle">Read the guide</text>
+  <path d="M246 32h19m-7-7 7 7-7 7" fill="none" stroke="#c6bbff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
