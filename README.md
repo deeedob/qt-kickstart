@@ -1,6 +1,6 @@
 <h1 align="center">Qt <s>Quick</s> Kickstart</h1>
 
-<p align="center">So, you want to build a Qt Quick app. Where do you start, how do you structure it, and how do you get it onto someone else's machine?</p>
+<p align="center">Building a Qt Quick app is more than writing QML. Explore the architecture, practices and tools that take an application from idea to release.</p>
 
 <p align="center">
   <img width="1086" alt="Sketchbook canvas with a triangle and a rectangle" src="https://github.com/user-attachments/assets/317e53ad-baaa-48ea-90f7-dcb4f6be9521" />
@@ -17,60 +17,44 @@
   <a href="https://deeedob.github.io/qt-kickstart/"><img src="docs/images/read-guide.svg" width="300" height="64" alt="Read the Qt Kickstart guide" /></a>
 </p>
 
-Qt Kickstart works through those questions with a hands-on guide and a template you can make your own. We cover the essentials of modern Qt Quick development: architecture and patterns, working with C++ and QML, and good development practices, from Git workflows to checking and testing your code. Then we take it through building, CI and packaging for different platforms.
+Qt Kickstart brings together a guide and a template for building Qt Quick applications with C++. The guide explains the ideas behind the project, from organizing code and connecting C++ to QML to testing, CI and packaging. The template gives you a working application to explore and adapt.
 
-Along the way, we explain the choices made, share practical tricks, and link to further reading whenever you want to dig deeper.
+That application is **Sketchbook**, a small drawing app. It gives the guide a concrete example to work with and gives you a starting point for your own project.
 
-Qt 6 requires C++17 or newer. This template uses Qt 6.12, CMake 3.31, and C++23.
-
-Throughout the guide, we use *Sketchbook*, a small app that stores the drawings you make. It gives us something concrete to build, test and package, while keeping the code small enough to follow.
-
-The template includes:
-
-- Typed QML modules with C++ state and a shared Controls style.
-- Light and dark themes, translations, and persistent settings.
-- Unit and QML tests, sanitizers, and one quality gate.
-- CMake presets, dependency management, CI, and release packages.
+It also includes things many applications need, such as light and dark themes, translations and persistent settings.
 
 ## Start here
 
-You need Qt 6.12, CMake 3.31, Ninja, and a C++23 compiler for this template.
-Clone with its dependency submodule:
+You need CMake 3.31, Ninja and a C++23 compiler. Install Qt 6.12 or let vcpkg build it for you. First, clone the repository with its dependencies:
 
 ```sh
 git clone --recurse-submodules https://github.com/deeedob/qt-kickstart.git
 cd qt-kickstart
 ```
 
-Choose one Qt source before building. For Qt installed in a standard system location:
+**Choose your Qt installation:**
+
+- **Qt in a standard system location:** no extra setup needed.
+- **Qt installed elsewhere:** point `Qt6_ROOT` at your kit, for example on macOS:
+
+  ```sh
+  export Qt6_ROOT="$HOME/Qt/6.12.0/macos"
+  ```
+
+- **Build Qt with vcpkg instead:**
+
+  ```sh
+  cmake --preset dev -DAPP_USE_VCPKG_QT=ON
+  ```
+
+Now build, run the tests and start Sketchbook:
 
 ```sh
-cmake --preset dev -DAPP_USE_VCPKG_QT=OFF
 cmake --workflow --preset dev
+cmake --build --preset dev -t run
 ```
 
-For a custom Qt installation, set `Qt6_ROOT` to the kit directory containing `lib/cmake/Qt6`.
-For example, on macOS:
-
-```sh
-export Qt6_ROOT="$HOME/Qt/6.12.0/macos"
-cmake --preset dev -DAPP_USE_VCPKG_QT=OFF
-cmake --workflow --preset dev
-```
-
-To build Qt from source through vcpkg instead:
-
-```sh
-cmake --preset dev -DAPP_USE_VCPKG_QT=ON
-cmake --workflow --preset dev
-```
-
-Building Qt through vcpkg takes longer on the first configure. The Qt source option stays
-in the build directory's cache until you change it. Then start the app:
-
-```sh
-cmake --build --preset dev --target run
-```
+The first build with vcpkg takes longer because it builds Qt. Your choice of Qt source is saved in the build directory.
 
 ## Make it yours
 
