@@ -57,7 +57,12 @@ qt_add_translations(app_module
 qt_add_executable(app MACOSX_BUNDLE WIN32 main.cpp)
 app_target_defaults(app)
 app_set_icon(app app.svg)
-set_target_properties(app PROPERTIES OUTPUT_NAME "${PROJECT_NAME}")
+# The executable gets its own directory: in src/ it would collide with a feature's build
+# directory whenever the project and a feature share a name, as Sketchbook does on Linux.
+set_target_properties(app PROPERTIES
+    OUTPUT_NAME "${PROJECT_NAME}"
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin"
+)
 if(APPLE)
     set_target_properties(app PROPERTIES
         MACOSX_BUNDLE_GUI_IDENTIFIER "${APP_BUNDLE_ID}"
