@@ -196,6 +196,8 @@ def rename_prefix(prefix):
         (r"\bApp::", f"{prefix}::"),
         (r"\bnamespace App\b", f"namespace {prefix}"),
         (r"\bApp/Gen/", f"{prefix}/Gen/"),
+        (r"/qt/qml/App/", f"/qt/qml/{prefix}/"),
+        (r"\bimport App\b", f"import {prefix}"),
     ]
     folders = ("src", "tests", "libs", "cmake", "tools")
     renamed = 0

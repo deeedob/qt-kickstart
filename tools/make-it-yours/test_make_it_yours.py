@@ -77,6 +77,16 @@ class TemplateSetupTest(unittest.TestCase):
         self.assertIn('namespace Nova { Nova::Gen::BuildInfo info; }', source.read_text())
         self.assertIn('${generated_dir}/Nova/Gen/BuildInfo.hpp', cmake.read_text())
 
+    def test_prefix_renames_resource_paths_and_inline_imports(self):
+        source = self.root / "tests/tst_Example.cpp"
+        source.parent.mkdir(parents=True)
+        source.write_text('u":/qt/qml/App/Controls/fonts/InterVariable.ttf"_s;\n'
+                          'R"(import App\nimport App.Controls\n)";\n')
+        setup.rename_prefix("Nova")
+        text = source.read_text()
+        self.assertIn(":/qt/qml/Nova/Controls/fonts/InterVariable.ttf", text)
+        self.assertIn("import Nova\nimport Nova.Controls\n", text)
+
     def test_demo_removal_removes_canvas_links_and_test(self):
         cmake = self.copy("src/CMakeLists.txt")
         self.copy("vcpkg.json")
