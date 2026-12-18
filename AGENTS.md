@@ -19,7 +19,7 @@ cmake --workflow --preset asan              # tests with AddressSanitizer and UB
 cmake --workflow --preset release           # what CI builds, tests and packages
 ```
 
-Qt comes from `QT_ROOT_DIR` (an installed Qt 6.12). If configure says Qt is missing, ask the
+Qt comes from `Qt6_ROOT` (an installed Qt 6.12). If configure says Qt is missing, ask the
 user for the path; do not install Qt. Everything under `build/` is generated and disposable.
 
 Report missing tools, skipped checks and warnings. Warnings are errors for project code.
