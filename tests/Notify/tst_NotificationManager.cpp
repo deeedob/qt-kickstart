@@ -474,7 +474,7 @@ void tst_NotificationManager::serializesDecisionRequests()
 
 void tst_NotificationManager::handlesCompletionDuringPresentationChange()
 {
-    using Notification = App::Notify::Notification;
+    using App::Notify::Notification;
     App::Notify::NotificationManager manager;
     QObject context;
     App::Notify::Options options;

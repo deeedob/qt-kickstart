@@ -327,7 +327,7 @@ void SketchbookViewModel::showSaveError()
     options.presentation = m_closePending
         ? Notify::Presentation::Decision
         : Notify::Presentation::Persistent;
-    options.actions = actions;
+    options.actions = std::move(actions);
     if (m_recovery) {
         m_recovery->setMessage(options.message);
         m_recovery->setActions(options.actions);
@@ -337,11 +337,11 @@ void SketchbookViewModel::showSaveError()
     auto *recovery = m_notifications.post(options, this,
         [this](Notify::Result reason, const QString &action) {
             m_recovery = nullptr;
-            if (reason == Notify::Result::Dismissed || action == u"keep"_s)
+            if (reason == Notify::Result::Dismissed || action == u"keep"_s) {
                 keepEditing();
-            else if (action == u"retry"_s)
+            } else if (action == u"retry"_s) {
                 m_storage.retryFailedSaves();
-            else if (action == u"discard"_s) {
+            } else if (action == u"discard"_s) {
                 m_closePending = false;
                 m_discardApproved = true;
                 Q_EMIT closeReady();

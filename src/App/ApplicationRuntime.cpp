@@ -26,7 +26,7 @@ namespace App {
 
 namespace {
 
-// The concrete locations the application uses, with every default resolved.
+    // The concrete locations the application uses, with every default resolved.
     struct Locations
     {
         QDir data;
