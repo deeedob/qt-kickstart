@@ -30,27 +30,27 @@ book:
       chapters:
         - 03-build.qmd
         - 04-dependencies.qmd
-        - 17-git.qmd
+        - 05-git.qmd
     - part: "Develop the application"
       chapters:
-        - 05-qt-runtime.qmd
-        - 06-qml.qmd
-        - 07-cpp-qml.qmd
-        - 08-patterns.qmd
-        - 09-look-and-feel.qmd
-        - 10-essentials.qmd
+        - 06-qt-runtime.qmd
+        - 07-qml.qmd
+        - 08-cpp-qml.qmd
+        - 09-patterns.qmd
+        - 10-look-and-feel.qmd
+        - 11-essentials.qmd
     - part: "Test and maintain"
       chapters:
         - 12-testing.qmd
-        - 11-quality.qmd
+        - 13-quality.qmd
     - part: "Release the application"
       chapters:
-        - 13-shipping.qmd
-        - 14-distribution.qmd
-        - 15-mobile.qmd
+        - 14-shipping.qmd
+        - 15-distribution.qmd
+        - 16-mobile.qmd
     - part: "Keep learning"
       chapters:
-        - 16-learning.qmd
+        - 17-learning.qmd
 
 filters:
   - source-snippets.lua
