@@ -6,8 +6,12 @@ way to use it.
 
 ## Finding and linking a package {#sec-find-package}
 
-CMake's `find_package()` locates a package and makes its CMake configuration available. The
-project can then link the target provided by that package:
+`find_package()` makes an external dependency available to the build. CMake can find it through
+a **config file** supplied by the package or a **find module** supplied separately. Prefer the
+package's config file when it is available: the package knows what it contains.
+
+Sketchbook selects Config mode with `CONFIG`. `REQUIRED` stops configuration if the package
+cannot be found:
 
 ::: {.snippet source="CMakeLists.txt"}
 
@@ -18,46 +22,73 @@ find_package(glaze CONFIG REQUIRED) # demo
 
 :::
 
-Sketchbook links `glaze::glaze` in its feature target, as shown in @sec-direction. The target
-carries the settings needed to use the library, so the feature does not have to spell out its
-include paths and linker settings.
+Once found, the package can provide targets to link. Sketchbook uses `glaze::glaze`, which
+carries the settings needed to use the library.
 
-A different provider can supply the package without changing the feature's build file, provided
-it exposes a compatible CMake target. The following sections look at those providers and how
-this project keeps its dependencies consistent.
+CMake searches several locations for package configuration files. These include
+platform-specific installation prefixes, such as:
+
+```text
+macOS / Linux   /usr/local and /usr
+Windows         Program Files locations
+```
+
+The full search also depends on the environment and build configuration. To add an
+installation prefix, set `CMAKE_PREFIX_PATH`. To suggest a location for one package, set
+`<PackageName>_ROOT`.
+
+::: {.more}
+**Read more:** [CMake `find_package()`](https://cmake.org/cmake/help/v3.31/command/find_package.html),
+[package search procedure](https://cmake.org/cmake/help/v3.31/command/find_package.html#config-mode-search-procedure)
+:::
 
 ## Choose where dependencies come from {#sec-dependency-families}
 
-Dependencies can reach a project in several ways. The right choice depends on who should
-manage versions, how often the dependency changes and whether the project needs to modify it.
+Dependencies can reach a project in several ways. The right choice depends on how many
+dependencies you manage, whether you need to modify them and how much of their build you
+want to maintain.
 
-A **package manager**, such as vcpkg or Conan, resolves and builds packages for the project.
-It is useful when several dependencies or platforms need a consistent setup. Sketchbook uses
-vcpkg for its C++ dependencies.
+A **package manager**, such as vcpkg or Conan, manages dependencies separately from the
+application's build description. It is a good fit when a project has several dependencies or
+targets multiple platforms. It adds a tool and its configuration, but helps manage versions
+and reuse compatible binary packages.
 
-CMake's **`FetchContent`** brings source into the build. It can suit a small dependency that
-should be built alongside the project, but its source and build requirements become part of
-the application's build.
+CMake's **`FetchContent`** makes dependency source available as part of the build. It works
+well for a small number of CMake-based dependencies that should be built alongside the
+application. The trade-off is that their source and build requirements become part of the
+project's configuration and build.
 
-A project can also **vendor source**, for example as a submodule or copied files. That gives
-it direct control, but also makes updates, local patches and license notices its responsibility.
+**Vendoring source**, for example as a submodule or copied files, gives the project direct
+control over that code. It is useful when you need local changes or want to develop the
+dependency alongside the application. In return, you take responsibility for keeping it
+updated and maintaining any local patches.
 
-These choices describe how the dependency arrives. The consuming target still needs to know
-how to use it, whether through an imported target or a target built from source.
+Projects often mix these approaches. Whichever you choose, record the dependency's license
+and include the required notices when you ship it.
+
+::: {.more}
+**Read more:** [Using dependencies with CMake](https://cmake.org/cmake/help/v3.31/guide/using-dependencies/index.html)
+:::
 
 ## vcpkg in this project {#sec-vcpkg}
 
-Sketchbook uses vcpkg to provide its C++ dependencies. They are listed in `vcpkg.json`, and
-the CMake toolchain makes them available when the project is configured.
+Sketchbook uses vcpkg to keep its C++ package dependencies together in `vcpkg.json`. This
+makes them visible and gives the project a consistent way to obtain them. During configuration,
+the vcpkg CMake toolchain makes the packages available to the build.
+
+The same approach works locally and in CI across multiple platforms. vcpkg can also target
+mobile platforms, although support depends on the package and target. A binary cache can
+reuse compatible dependency builds, which is especially useful for CI jobs and packages
+that take a long time to build. Sketchbook's CI and release workflows use such a cache.
 
 Qt can come from an installed kit or be built through vcpkg. Either way, the application uses
-Qt through its CMake targets. A vcpkg binary cache can reuse compatible dependency builds,
-avoiding unnecessary rebuilds.
+Qt through its CMake targets.
 
 ::: {.more}
 **Template:** `vcpkg.json` and `external/vcpkg/`
 
-**Read more:** [vcpkg manifest mode](https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode).
+**Read more:** [vcpkg manifest mode](https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode)
+and [binary caching](https://learn.microsoft.com/en-us/vcpkg/users/binarycaching).
 :::
 
 ## Know what you ship {#sec-reproducibility}
