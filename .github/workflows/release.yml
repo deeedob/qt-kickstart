@@ -17,22 +17,28 @@ jobs:
         os: [ubuntu-24.04, macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 360
+    env:
+      # Qt's object paths under D:\a\<repo>\<repo>\build\vcpkg-buildtrees exceed the
+      # 260-character limit that MSVC enforces, so Windows builds from a copy in a short
+      # directory. It must be a real directory: tools that resolve a subst drive or a junction
+      # mix both paths and fail.
+      SOURCE_DIR: ${{ startsWith(matrix.os, 'windows') && 'D:\q' || github.workspace }}
     defaults:
       run:
-        # Qt's object paths under D:\a\<repo>\<repo>\build\vcpkg-buildtrees exceed the
-        # 260-character limit that MSVC enforces, so Windows builds from a drive letter.
-        working-directory: ${{ startsWith(matrix.os, 'windows') && 'Q:\' || github.workspace }}
+        working-directory: ${{ startsWith(matrix.os, 'windows') && 'D:\q' || github.workspace }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
 
-      - name: Map the workspace to a short drive
+      - name: Copy the checkout to a short directory
         if: runner.os == 'Windows'
         working-directory: ${{ github.workspace }}
         run: |
-          subst Q: "$env:GITHUB_WORKSPACE"
-          git config --global --add safe.directory Q:/
+          robocopy "$env:GITHUB_WORKSPACE" "$env:SOURCE_DIR" /E /NFL /NDL /NJH /NJS /NP
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          git config --global --add safe.directory ($env:SOURCE_DIR -replace '\\', '/')
+          exit 0
 
       - uses: lukka/get-cmake@latest
 
@@ -92,15 +98,15 @@ jobs:
         with:
           name: release-package-${{ matrix.os }}
           path: |
-            build/release/*.dmg
-            build/release/*.zip
-            build/release/*.AppImage
+            ${{ env.SOURCE_DIR }}/build/release/*.dmg
+            ${{ env.SOURCE_DIR }}/build/release/*.zip
+            ${{ env.SOURCE_DIR }}/build/release/*.AppImage
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         with:
           name: release-symbols-${{ matrix.os }}-${{ github.sha }}
-          path: build/release/symbols/RelWithDebInfo/
+          path: ${{ env.SOURCE_DIR }}/build/release/symbols/RelWithDebInfo/
           if-no-files-found: error
 
       # Saved even when a step fails, so the hours spent building Qt are not lost.
