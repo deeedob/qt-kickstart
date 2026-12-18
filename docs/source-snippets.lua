@@ -1,4 +1,4 @@
--- The two lines in a .snippet code block select a literal source range.
+-- A .snippet contains either two range boundaries or a literal multiline excerpt.
 
 local repoUrl
 local branch = "main"
@@ -75,7 +75,9 @@ local function sourceSnippet(div)
   for line in (block.text .. "\n"):gmatch("(.-)\n") do
     if line ~= "" then bounds[#bounds + 1] = line:gsub("\\n", "\n") end
   end
-  if #bounds ~= 2 then
+  if #bounds > 2 then
+    bounds = { block.text, block.text }
+  elseif #bounds ~= 2 then
     return fail("provide one start and one stop text in " .. source)
   end
   local pieces, links = {}, {}

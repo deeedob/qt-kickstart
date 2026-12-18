@@ -22,7 +22,7 @@ book:
     collapse-level: 1
   chapters:
     - index.qmd
-    - part: "Understand the project"
+    - part: "Architecture and structure"
       chapters:
         - 01-shape.qmd
         - 02-layout.qmd

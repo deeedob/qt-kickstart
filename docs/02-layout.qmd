@@ -1,7 +1,7 @@
-# A layout that tells the truth {#sec-layout}
+# Project structure {#sec-layout}
 
 A repository should show its boundaries before a reader opens a file. Keep application code,
-reusable code, tests, and build helpers in predictable places.
+tests and build helpers in predictable places.
 
 ## A conventional top level {#sec-pitchfork}
 
@@ -15,122 +15,45 @@ qt-kickstart/
 ├── cmake/               build helpers
 ├── docs/                documentation
 ├── external/            third-party sources
-├── src/                 application code
-└── tests/               application tests
-```
-
-Pitchfork also describes a `libs/` layout for code that stands on its own. This project has
-no such library yet; @sec-separable explains when to add one and what it looks like.
-
-## Public API is a promise {#sec-include-dirs}
-
-A library's public headers are the contract other code may include. Keep them under
-`include/<name>/`; keep implementation headers beside the source. Consumers normally do not
-need to depend on a private detail.
-
-A small public API gives a library room to change. Once consumers rely on a declaration,
-changing it can require them to update or rebuild their code. A distributed binary library
-may also promise that existing compiled consumers continue to work. Keep implementation
-details private so that promise covers only what consumers actually need.
-
-The `include/<name>/` directory is the common convention for a C++ library, and the one worth
-learning. It puts every public header under a directory named after the library, so the
-include path says which library a header belongs to:
-
-```text
-libs/geometry/
-├── CMakeLists.txt
-├── include/
-│   └── geometry/        the public headers
-│       └── Polygon.h
 ├── src/
-│   └── Polygon.cpp
-└── tests/
+│   ├── App/             application startup and wiring
+│   ├── Canvas/          drawing
+│   ├── Controls/        shared controls and theme
+│   ├── Notify/          notifications
+│   └── Sketchbook/      sketch management
+└── tests/               tests, grouped by feature
 ```
 
-A consumer writes `#include <geometry/Polygon.h>`, and the compiler finds it because the
-library adds `include/` to its public include path. The `geometry/` level inside `include/`
-identifies the library and avoids collisions with another library's `Polygon.h`.
+## Feature folders and namespaces {#sec-features}
 
-In CMake, the public headers are a `FILE_SET`, so consumers inherit them with the target:
+Keep a feature's QML, C++ and CMake target together. For example, `src/Canvas/` contains
+`CanvasPage.qml`, `CanvasStore` and the feature's `CMakeLists.txt`. Its tests live in
+`tests/Canvas/`, so the test for a feature is easy to find.
 
-```cmake
-add_library(geometry STATIC)
-target_sources(geometry
-    PRIVATE src/Polygon.cpp
-    PUBLIC
-        FILE_SET HEADERS
-        BASE_DIRS include
-        FILES include/geometry/Polygon.h
-)
-```
+The C++ namespace follows the same feature boundary. Canvas code lives in `App::Canvas`,
+so `App::Canvas::CanvasStore` tells a reader which feature owns the class. Application-wide
+startup and wiring live in `App`. The folder and namespace are conventions, not a dependency
+check: the CMake targets still determine which features can use each other (@sec-direction).
 
-`BASE_DIRS include` is what makes the path work: the compiler is given `include/` as the
-root, and `include/geometry/Polygon.h` becomes `<geometry/Polygon.h>`. Without it, a consumer
-would have to write `#include <geometry/Polygon.h>` against a root of `include/geometry/`,
-which is the wrong shape.
+Use the feature name in an include from another feature, for example
+`#include <Canvas/CanvasStore.hpp>`. Within a feature, a local header can use its file name,
+such as `#include "SketchStorage.hpp"`. The path makes the owner visible without hiding the
+dependency between targets.
 
-Private headers remain implementation details, but a directory layout alone cannot prevent
-someone from reaching into them. The build's target dependencies support the boundary.
+## Include what you use {#sec-include-style}
 
-A feature inside one application does not need to pretend it is a library. Keep its QML and
-C++ together until another application needs the code.
+Each file includes the declarations it needs instead of relying on another header to include
+them by accident. Include a base class or a type held by value in the header that declares it;
+include definitions used only by the implementation in the `.cpp` file. Include Qt headers
+by module, for example `<QtCore/QObject>`, so their origin is clear.
 
-## Names make ownership clear {#sec-namespaces}
+A header can forward-declare a type when it only needs a pointer or reference to it. This
+avoids pulling that type's definition into every file that includes the header. If a class
+owns a forward-declared type through `std::unique_ptr`, define its destructor in a `.cpp`
+file that includes the complete type.
 
-Put library code in the library namespace and application code in `App::<Feature>`. Namespaces
-stop collisions and make an unfamiliar type easier to place. Keep helpers in an unnamed
-namespace in a `.cpp` file. Never put `using namespace` in a header.
-
-Macros do not follow C++ namespaces. Prefer a constant or function where possible, or give a
-macro a project-specific prefix. For types exposed through Qt's meta-object system, spelling
-names fully qualified in properties, signals, and invokable signatures also helps the QML tools
-identify them correctly.
-
-## Feature folders keep change local {#sec-features}
-
-Put the parts that change together in one feature folder: QML, C++ state, and the feature's
-CMake target. Sketchbook puts its canvas, notebook, and controls in separate folders. Its
-tests mirror that shape, so a test is easy to find.
-
-## Small libraries earn their boundary {#sec-separable}
-
-Move code to `libs/` when it can live without the application. A library is plain code with
-its own public header, its own tests, and no dependency on the app. It may use Qt when Qt
-belongs in its public design.
-
-The test is whether a second application could depend on it. If the code only makes sense
-inside this app, it belongs in `src/` next to the feature that uses it, and its headers stay
-where they are today: `src/<Feature>/` holds the whole feature, with its QML and its C++
-side by side.
-
-## Include hygiene {#sec-include-style}
-
-Each source file should include the declarations it uses instead of depending on another
-header to include them by accident. Group the file's own header first, then project headers,
-third-party headers, and standard library headers. For Qt headers, including by module, such
-as `<QtCore/QObject>`, makes the dependency visible to a reader.
-
-## Include only what a declaration needs {#sec-forward-declarations}
-
-Include a base class, a value member, and types used by inline code. Forward-declare a type
-that appears only as a pointer or reference. This keeps a public header smaller and avoids
-pulling an implementation dependency into every consumer.
-
-An owning pointer such as `std::unique_ptr<SomeType>` can use a forward declaration too. Its
-owning class must define the destructor where `SomeType` is complete, typically in the source
-file. That is where the pointer actually deletes its object.
-
-::: {.callout-note collapse="true"}
-## Detail: private implementation and binary compatibility
-
-Qt's private headers use a separate private API convention. For a library you publish, a
-D-pointer can preserve binary layout while the implementation evolves. It is useful only when
-you make a real binary-compatibility promise.
-
-**Read more:** [Qt object model](https://doc.qt.io/qt-6/object.html) and
-[KDE binary compatibility](https://community.kde.org/Policies/Binary_Compatibility_Issues_With_C%2B%2B).
-:::
+Put a source file's own header first, followed by project, third-party and standard library
+headers. This helps expose missing dependencies in the header itself.
 
 ::: {.more}
 **Template:** `src/Canvas/`, and `tests/Canvas/`
