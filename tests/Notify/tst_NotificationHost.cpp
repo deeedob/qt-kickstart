@@ -1,6 +1,5 @@
 #include <Notify/NotificationManager.hpp>
 
-#include <QtCore/QDir>
 #include <QtCore/QMetaEnum>
 #include <QtCore/QMetaObject>
 #include <QtCore/QScopedPointer>
@@ -768,9 +767,8 @@ private Q_SLOTS:
     {
         App::Notify::NotificationManager manager;
         QQmlEngine engine;
-        const QDir source(QString::fromUtf8(QT_TESTCASE_SOURCEDIR));
-        QQmlComponent component(&engine,
-            QUrl::fromLocalFile(source.filePath(u"../manual/Notify/Main.qml"_s)));
+        QQmlComponent component(&engine, u"Notify.Playground"_s, u"Main"_s);
+        QVERIFY2(component.isReady(), qPrintable(component.errorString()));
         QScopedPointer<QObject> root(component.createWithInitialProperties({
             { u"notifications"_s, QVariant::fromValue(&manager) }
         }));
@@ -791,9 +789,8 @@ private Q_SLOTS:
     {
         App::Notify::NotificationManager manager;
         QQmlEngine engine;
-        const QDir source(QString::fromUtf8(QT_TESTCASE_SOURCEDIR));
-        QQmlComponent component(&engine,
-            QUrl::fromLocalFile(source.filePath(u"../manual/Notify/Main.qml"_s)));
+        QQmlComponent component(&engine, u"Notify.Playground"_s, u"Main"_s);
+        QVERIFY2(component.isReady(), qPrintable(component.errorString()));
         QScopedPointer<QObject> root(component.createWithInitialProperties({
             { u"notifications"_s, QVariant::fromValue(&manager) }
         }));
