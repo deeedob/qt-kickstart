@@ -185,7 +185,7 @@ application focus on its own work.
 
 In Sketchbook, `main()` creates an `ApplicationRuntime` that builds the objects:
 
-::: {.snippet source="src/App/ApplicationRuntime.cpp"}
+::: {.snippet source="src/ApplicationRuntime.cpp"}
 
 ```cpp
     m_storage = std::make_unique<Sketchbook::SketchStorage>(sketchDirectory);
@@ -199,7 +199,7 @@ do the same work directly in `main()`.
 
 Before loading QML, pass the objects to the root window with `setInitialProperties()`:
 
-::: {.adapted source="src/App/ApplicationRuntime.cpp"}
+::: {.adapted source="src/ApplicationRuntime.cpp"}
 
 ```cpp
     m_engine->setInitialProperties({
@@ -214,7 +214,7 @@ Before loading QML, pass the objects to the root window with `setInitialProperti
 
 The window declares a typed `required property` with the same name:
 
-::: {.adapted source="src/App/Main.qml"}
+::: {.adapted source="src/Main.qml"}
 
 ```qml
 ApplicationWindow {
@@ -239,7 +239,7 @@ property` in QML. The type also lets tools such as `qmllint` check how the objec
 :::
 
 ::: {.more}
-**Template:** `src/App/ApplicationRuntime.hpp`
+**Template:** `src/ApplicationRuntime.hpp`
 :::
 
 ## Interfaces at the seams {#sec-interfaces}

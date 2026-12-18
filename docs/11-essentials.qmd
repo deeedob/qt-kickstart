@@ -1,39 +1,177 @@
 # Application essentials {#sec-essentials}
 
-Applications earn trust by keeping data, language, and diagnostics predictable. These are small
-features with outsized consequences.
+Applications earn trust by keeping data, language, feedback and diagnostics predictable. These
+are small features with outsized consequences.
 
-## Text belongs to the user {#sec-i18n}
+## Notifications and errors {#sec-notification-flow}
 
-Put visible QML strings through `qsTr()` and C++ strings through `tr()` or
-`QCoreApplication::translate()`. Translation files then hold language choices
-outside the source, and the UI can switch language without creating a second code path.
+In an event-driven application, work often finishes after the action that started it. A save
+might fail after the user has moved on, or a background operation might need a decision. The
+code detecting the result should be able to tell the user without knowing which QML view is
+currently visible.
 
-Qt's translation tools extract source strings into `.ts` files; translators fill in the
-translations and the build compiles them into resources. A language change needs the engine
-to re-evaluate translated bindings, which the application controller connects to
-`QQmlEngine::retranslate()`.
+A shared notification service gives features one place to send feedback. The interface decides
+how to present it, while the feature can focus on what happened. It can also keep messages
+consistent when they come from different parts of the application.
 
-Use placeholders such as `%1` with `arg()` so a translator can change word order. For counts,
-Qt's plural forms let each language provide the forms it needs. Sketchbook's list uses `%n`
-for its stroke count. After adding strings, run the `update_translations` target and fill in
-the `.ts` files before shipping.
+Sketchbook's `NotificationManager` receives notifications from C++ or QML, and
+`NotificationHost` displays them. For a short message, posting is straightforward:
 
-![The canvas in German, with translated paper settings.](images/canvas-de.png){width=90%}
+::: {.adapted source="src/Sketchbook/SketchbookViewModel.cpp"}
 
-## Standard paths keep data findable {#sec-paths}
+```cpp
+m_notifications.postMessage(redo ? tr("Redone") : tr("Undone"));
+```
 
-Use `QStandardPaths` for application data. It follows each platform's rules and keeps user
-files out of an arbitrary working directory.
+:::
+
+For an error, the caller can provide more context and a severity:
+
+::: {.adapted source="src/Sketchbook/SketchbookViewModel.cpp"}
+
+```cpp
+Notify::Options options;
+options.title = std::move(title);
+options.message = tr("%1: %2").arg(source, message);
+options.severity = Notify::Severity::Error;
+m_notifications.post(options, this);
+```
+
+:::
+
+QML can post a simple message through the same manager. For example, a component that receives
+the manager as `notifications` could write:
+
+```qml
+root.notifications.postMessage(qsTr("Saved"))
+```
+
+Not every event needs a notification. Use one when the user needs to know what happened or
+take action; a label or dialog local to a screen may be clearer for feedback that belongs only
+there. Diagnostic details belong in logs, not necessarily in a message shown to the user.
+
+::: {.more}
+**Template:** `src/Notify/NotificationManager.hpp`, `src/Notify/NotificationHost.qml`
+:::
+
+## Translating user-visible text {#sec-i18n}
+
+A label, error message or button caption may reach people who use a different language from
+the one you write. Mark every user-visible string for translation as you write it, rather than
+trying to find them all later.
+
+In QML, use `qsTr()`. In a QObject-based C++ class, use `tr()`:
+
+::: {.adapted source="src/Sketchbook/SketchbookPage.qml"}
+
+```qml
+text: qsTr("New sketch")
+```
+
+:::
+
+::: {.adapted source="src/Sketchbook/SketchbookViewModel.cpp"}
+
+```cpp
+options.title = tr("Could not save sketch");
+```
+
+:::
+
+These calls give Qt's translation tools strings to collect and let the application look up
+their translations. If no translation is available, the source text is used.
+
+Keep changing values outside the text to translate. Placeholders such as `%1` let translators
+change word order:
+
+::: {.adapted source="src/Sketchbook/SketchbookViewModel.cpp"}
+
+```cpp
+tr("Could not save sketch: %1").arg(error)
+```
+
+:::
+
+For counts, use Qt's plural support rather than adding an "s" yourself. Languages can have
+different plural rules; `%n` and the count let Qt select the appropriate form.
+
+Qt collects the marked strings in `.ts` files. Translators fill them in, and the build
+compiles them into resources. After adding strings to Sketchbook, run the
+`update_translations` target and update the translations. When the user changes language, the
+application also asks the QML engine to re-evaluate translated bindings.
+
+::: {.more}
+**Read more:** [Writing Source Code for Translation](https://doc.qt.io/qt-6/i18n-source-translation.html).
+:::
+
+## Logging and diagnostics {#sec-logging}
+
+Some problems are difficult to reproduce on a developer's machine. Logs help reconstruct what
+happened, especially when they include the time, the part of the application involved and
+enough context to understand the event.
+
+For example, this is a line from a Sketchbook session log:
+
+```text
+2026-12-17T23:46:59.096 I app.controller: Language set to "en"
+```
+
+The timestamp tells us when the event occurred, `I` marks it as an informational message, and
+`app.controller` identifies where it came from. Sketchbook produces it with a Qt **logging
+category**:
+
+::: {.adapted source="src/AppController.cpp"}
+
+```cpp
+Q_STATIC_LOGGING_CATEGORY(lcApp, "app.controller")
+
+qCInfo(lcApp) << "Language set to" << language;
+```
+
+:::
+
+Use **debug** messages for details useful during investigation, **info** for significant normal
+events, and **warnings** or **critical** messages for problems. Categories such as
+`app.controller`, `app.storage` and `app.canvas` make related messages easier to find. Qt
+logging rules can also filter by category and severity, so you can focus on one part of the
+application without removing statements. Choose category names that reflect meaningful parts
+of the application and refine them as it grows.
+
+Keeping logs in files lets you investigate a problem after the application has closed.
+Sketchbook's `LogSession` writes a file for each session, records build and system information
+at startup, and keeps a limited number of files. The About dialog lets users open the log
+directory when they need to share a report.
+
+::: {.more}
+**Template:** `src/LogSession.cpp`, `src/AppController.cpp`
+
+**Read more:** [QLoggingCategory](https://doc.qt.io/qt-6/qloggingcategory.html).
+:::
+
+## Application data and standard paths {#sec-paths}
+
+Log files need a predictable place to live. `QStandardPaths` gives an application locations
+suited to each platform, without relying on an arbitrary working directory. Sketchbook puts
+its logs in a `logs` folder under its application-local data location:
+
+::: {.adapted source="src/ApplicationRuntime.cpp"}
+
+```cpp
+QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+QDir logs(data.filePath("logs"_L1));
+```
+
+:::
 
 Set the application name and organization before using standard paths or `QSettings`: they
 help Qt choose application-specific locations. Use `QSettings` for small preferences such as
 a theme choice, and ordinary files for documents users create.
 
-## Atomic saves keep the old file safe {#sec-save-file}
+## Saving files safely {#sec-save-file}
 
-Write through `QSaveFile`: Qt commits the finished temporary file in place. A crash or full
-disk leaves the previous file intact instead of leaving half a document.
+`QSaveFile` writes to a temporary file and replaces the destination when `commit()` succeeds.
+This keeps a failed write, such as a full disk, from leaving a partially written document in
+place of the previous file. Check both the write and the commit before reporting success.
 
 ::: {.snippet source="src/Sketchbook/SketchStorage.cpp"}
 
@@ -44,27 +182,7 @@ disk leaves the previous file intact instead of leaving half a document.
 
 :::
 
-## Logs explain failures {#sec-logging}
-
-Write structured logs to a user-accessible session file. Include build and system information
-at startup. When a report arrives, that file gives support a place to start.
-
-Logging categories identify the part of the app that wrote a message and let you filter output
-without removing statements. Sketchbook keeps session logs and exposes their location through
-the About dialog. Logs may contain personal data, so review their contents and retention before
-asking a user to share them.
-
-::: {.callout-note collapse="true"}
-## Detail: crash diagnostics
-
-A terminate handler can record an uncaught C++ exception and a stack trace in the log. The
-operating system remains responsible for native crashes. Add automatic reporting only with a
-clear privacy policy and a user choice.
-:::
-
 ::: {.more}
-**Template:** `src/App/LogSession.cpp` and `src/Sketchbook/SketchStorage.cpp`
-
 **Read more:** [QSaveFile](https://doc.qt.io/qt-6/qsavefile.html) and
 [QStandardPaths](https://doc.qt.io/qt-6/qstandardpaths.html).
 :::

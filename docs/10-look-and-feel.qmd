@@ -1,19 +1,47 @@
 # Look and feel {#sec-look}
 
-A style gives controls a consistent appearance. Design tokens give that style a shared set of
-colors, spacing, and typography. Sketchbook keeps both in `App.Controls`, so its feature
-views can concentrate on what the application does.
+An application's look and feel comes from more than its colors. Controls, typography, spacing
+and feedback all shape how the interface looks and responds. Qt Quick lets you adjust a single
+control, reuse a visual component or give the whole application a consistent style.
 
-## Your own Qt Quick Controls style {#sec-style}
+## Choosing where to customize
 
-A Qt Quick control has behaviour and visual parts. The types in `QtQuick.Templates` supply
-the control's behaviour, including states such as pressed, hovered, checked, and focused. A
-style supplies the visuals, such as a button's background and content. You can customize one
-control locally or define a reusable style for the whole application.
+Start with the scope of the change. If only one control needs a different appearance, customize
+it where you use it. If the same visual element appears several times, a reusable component
+keeps its appearance and behavior together. A small component used within one screen can be
+defined inline. For example, Sketchbook's About dialog defines a label with shared visual
+choices:
 
-Sketchbook's `Button.qml` builds on `T.Button`. It uses an icon and label for its content,
-and a rectangle whose color and border follow the button's state. This complete **adapted
-example** leaves out the icon and some sizing details to make the relationship clear:
+::: {.snippet source="src/AboutDialog.qml"}
+
+```qml
+    component DetailLabel: Label {
+        Layout.fillWidth: true
+        color: Theme.text
+        wrapMode: Text.Wrap
+    }
+```
+
+:::
+
+The dialog can use `DetailLabel` wherever it needs that appearance. If the component becomes
+useful across screens, it can move into its own QML file. @sec-components explains how
+components can also declare their inputs and outputs.
+
+When controls throughout the application should share an appearance, a Qt Quick Controls style
+is a better place for those decisions. Sketchbook keeps its style and shared design tokens in
+`App.Controls`, so feature views can use consistent controls without styling each one.
+
+## A Qt Quick Controls style {#sec-style}
+
+A control combines **behavior** with **visuals**. A button, for example, handles input and
+tracks states such as pressed and focused; its style decides how those states look.
+
+A custom style lets you provide those visuals once for the whole application. Sketchbook's
+`Button.qml` builds on the button template and draws a background that responds to the button's
+state:
+
+::: {.adapted source="src/Controls/style/Button.qml"}
 
 ```qml
 import QtQuick
@@ -22,105 +50,45 @@ import QtQuick.Templates as T
 T.Button {
     id: control
 
-    padding: 8
-
-    contentItem: Text {
-        text: control.text
-        color: control.highlighted ? Theme.accentText : Theme.text
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-    }
-
     background: Rectangle {
-        implicitHeight: Theme.controlHeight
-        radius: Theme.radius
-        color: control.highlighted ? Theme.accent
-             : control.down ? Theme.pressed
+        color: control.down ? Theme.pressed
              : control.hovered ? Theme.hover : Theme.surface
-        border.width: control.visualFocus ? 2 : 1
         border.color: control.visualFocus ? Theme.accent : Theme.border
     }
 }
 ```
 
-In that example:
-
-- `T.Button` supplies the button's interaction and state, including `down` and `visualFocus`.
-- `contentItem` controls what appears inside the button; `control.text` comes from the caller.
-- `background` draws the button using the shared theme and the control's current state.
-
-The real [Button.qml](https://github.com/deeedob/qt-kickstart/blob/main/src/Controls/style/Button.qml)
-also handles icons, flat buttons, and the disabled state. The application uses its own
-`Button` wherever a view imports `App.Controls`.
-
-You do not need to redraw every control. Sketchbook's switch extends the Basic style and
-changes its palette:
-
-::: {.snippet source="src/Controls/style/Switch.qml"}
-
-```qml
-import QtQuick.Controls.Basic as Basic
-    palette.light: Theme.pressed\n}
-```
-
 :::
 
-The switch keeps Basic's behaviour and visuals. Its palette values come from `Theme`, so the
-same control follows the rest of the application when the theme changes.
+The template provides the button's behavior. The background binds to its state, so it updates
+as the user interacts with it. The real button also handles its content, icons and other states.
 
-The controls module imports `QtQuick.Controls.Basic` as its fallback, so controls the app
-does not define still have an implementation. The following **adapted example** shows the
-module's essential shape; the actual build file also lists the other controls, assets, and
-licenses:
+You do not have to implement every control yourself. Sketchbook's `App.Controls` module uses
+**Basic** as a fallback: its own definitions provide the controls it customizes, and the
+remaining controls come from Basic. Views import `App.Controls` to use that combination.
 
-::: {.adapted source="src/Controls/CMakeLists.txt"}
+A custom style gives the application a consistent identity across platforms, but its visuals
+and interaction states are yours to maintain. If fitting naturally into each platform matters
+more, a platform style may be a better starting point.
 
-```cmake
-qt_add_qml_module(app_controls
-    URI App.Controls
-    STATIC
-    IMPORTS QtQuick.Controls.Basic
-    QML_FILES
-        style/Button.qml
-        style/Switch.qml
-        Theme.qml
-)
-```
+Qt 6.12 also introduces [Qt Labs StyleKit](https://doc.qt.io/qt-6.12/qtlabsstylekit-index.html),
+an alternative worth exploring when you want to describe the appearance of controls
+declaratively, including their states and themes. StyleKit is a technology preview, so its API
+may change between Qt releases. Sketchbook uses the custom style shown above instead.
 
-:::
+## Themes and colors {#sec-theme}
 
-The actual build gives style files resource aliases such as `Button.qml`, placing them at
-the module's root. Views import `App.Controls` instead of `QtQuick.Controls`. The style is
-selected at compile time, so the QML tools know which control types the application uses.
+A **theme** brings visual choices together so an interface feels consistent. It can define
+colors for surfaces, text and interactive elements, as well as shared spacing, radii and
+typography. Giving those choices names such as *surface* and *text* describes their purpose
+rather than tying a component to a particular color.
 
-::: {.callout-note collapse="true"}
-## Native styles and runtime selection
+This makes light and dark appearances easier to maintain: components use the same roles, while
+the theme supplies different values. Check that text and controls remain distinguishable in
+both appearances, and don't rely on color alone to communicate important state.
 
-Qt's macOS and Windows styles use native platform rendering and are not suitable bases for
-this kind of customization. Basic and other cross-platform styles expose visual parts that can
-be replaced. A custom style gives the application a consistent identity across platforms; a
-native style instead follows each platform's controls.
-
-Qt also supports selecting a style at runtime. The template uses compile-time selection, which
-lets the QML compiler see the selected types. Switching light and dark *tokens* does not
-replace the Controls style.
-:::
-
-## Design tokens and dark mode {#sec-theme}
-
-Colors, spacing, radii, and fonts are **design tokens**: names for decisions shared by the
-style. A control asks for `Theme.surface` or `Theme.radius`, rather than choosing its own
-value. This keeps a theme change in one place.
-
-`Theme.qml` defines the tokens as a QML singleton. The module marks it with
-`QT_QML_SINGLETON_TYPE` before `qt_add_qml_module()`; `pragma Singleton` alone does not
-complete the CMake registration. See the actual [Theme.qml](https://github.com/deeedob/qt-kickstart/blob/main/src/Controls/Theme.qml)
-and [controls module](https://github.com/deeedob/qt-kickstart/blob/main/src/Controls/CMakeLists.txt).
-
-Sketchbook initializes the saved theme preference from `QSettings`, or from the system color
-scheme when no preference exists. `Main.qml` binds `Theme.dark` to that application state.
-The app's window also maps tokens onto its palette, so controls supplied by Basic can follow
-the same theme.
+Sketchbook's `Theme` singleton supplies named values to its controls. Switching between light
+and dark changes those values without replacing the Controls style.
 
 ::: {#fig-themes layout-ncol=2}
 ![Light theme](images/canvas-light.png){fig-alt="Sketchbook canvas in the light theme."}
@@ -131,8 +99,8 @@ The same canvas in both themes.
 :::
 
 ::: {.more}
-**Template:** `src/Controls/style/Button.qml`, `src/Controls/style/Switch.qml`,
-`src/Controls/style/ApplicationWindow.qml`, `src/Controls/Theme.qml`
+**Template:** `src/Controls/style/Button.qml`, `src/Controls/style/ApplicationWindow.qml`,
+`src/Controls/Theme.qml`
 
 **Read more:** [Customizing Qt Quick Controls](https://doc.qt.io/qt-6/qtquickcontrols-customize.html)
 and [Styling Qt Quick Controls](https://doc.qt.io/qt-6/qtquickcontrols-styles.html).

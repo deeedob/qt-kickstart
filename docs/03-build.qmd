@@ -77,7 +77,7 @@ Qt's tools to the targets and provide the information needed to build and use QM
 
 Sketchbook creates its application target with `qt_add_executable()`:
 
-::: {.snippet source="src/App/CMakeLists.txt"}
+::: {.snippet source="src/CMakeLists.txt"}
 
 ```cmake
 qt_add_executable(app MACOSX_BUNDLE WIN32 main.cpp)
@@ -113,7 +113,7 @@ explains how a module reaches a view. The next chapter covers how CMake finds Qt
 external dependencies.
 
 ::: {.more}
-**Template:** `src/App/CMakeLists.txt`, `src/Canvas/CMakeLists.txt`
+**Template:** `src/CMakeLists.txt`, `src/Canvas/CMakeLists.txt`
 
 **Read more:** [Qt executable targets](https://doc.qt.io/qt-6/qt-add-executable.html) and
 [QML modules with CMake](https://doc.qt.io/qt-6/qt-add-qml-module.html).

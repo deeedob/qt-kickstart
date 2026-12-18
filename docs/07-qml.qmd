@@ -1,56 +1,73 @@
-# QML describes the view {#sec-qml}
+# QML interfaces {#sec-qml}
 
-QML works best when it describes what the view should show. Bind a property to state, send a
-user action to C++, and let the binding update the view later.
+QML is a declarative language for building interfaces. Instead of describing every step
+needed to update the screen, you describe the objects in the interface and how their
+properties relate. When the underlying state changes, the interface follows.
 
-## Bindings keep state connected {#sec-bindings}
+## Property bindings {#sec-bindings}
 
-A binding is a live relationship, not an assignment. Sketchbook disables Undo from C++ state
-and sends the action back to the store.
+A **binding** expresses a relationship between properties. Its value is calculated from other
+state and updated when that state changes. This lets a view describe what it should show
+without manually coordinating every update.
 
-::: {.snippet source="src/Canvas/CanvasPage.qml"}
+For example, the canvas displays the current pen width:
+
+::: {.adapted source="src/Canvas/CanvasPage.qml"}
 
 ```qml
-                ToolButton {\n                    icon.source: Theme.icon("undo-2")
-                    onClicked: root.store.undo()\n                }
+Label {
+    text: qsTr("%1 px").arg(Math.round(root.penWidth))
+    color: Theme.mutedText
+}
 ```
 
 :::
 
-Do not overwrite a bound property in JavaScript. Change the source that owns the value.
-An assignment such as `button.enabled = true` replaces the binding on `enabled`; it does not
-temporarily override it. Later changes to `canUndo` would no longer update that button.
+The label's text depends on `root.penWidth`. When the width changes, QML updates the text. The
+view describes the relationship once instead of setting the label again after every change.
 
-## Components have typed inputs {#sec-components}
+::: {.more}
+**Read more:** [QML Property Binding](https://doc.qt.io/qt-6/qtqml-syntax-propertybinding.html).
+:::
 
-A reusable component declares what it needs with `required property` and emits its own
-signals. This makes missing wiring a load-time error instead of a surprising runtime state.
+## Components and their contracts {#sec-components}
 
-For example, `CanvasPage` defines a `Swatch` with a required color and a `picked` signal. The
-parent decides what a picked color means; the swatch only handles its own presentation and input.
+A component groups part of an interface into a reusable piece. It declares the information it
+needs as properties and reports user actions through signals. The code using the component
+decides what those actions mean.
 
-::: {.snippet source="src/Canvas/CanvasPage.qml"}
+For example, a color swatch needs a color and reports when the user picks it:
+
+::: {.adapted source="src/Canvas/CanvasPage.qml"}
 
 ```qml
-    component Swatch: AbstractButton {
-            border.color: swatch.checked ? Theme.accent : Theme.border\n        }\n    }
+component Swatch: AbstractButton {
+    id: swatch
+
+    required property color ink
+    signal picked(color ink)
+
+    onClicked: swatch.picked(swatch.ink)
+}
 ```
 
 :::
 
-Typed properties and function parameters let QML tooling check the contract. Qualify access
-to a component's properties through its `id`, so a reader and the tools can see which object
-owns the value. Keep declarations, signals, functions, object properties, and children in a
-consistent order.
+`required` makes the input part of the component's contract: whoever creates the swatch must
+provide it. The swatch reports the selection without deciding how the application should use it.
 
-## Lists use models {#sec-lists}
+::: {.more}
+**Read more:** [Defining QML Types](https://doc.qt.io/qt-6/qtqml-documents-definetypes.html).
+:::
 
-A model reports precise insert, update, and removal changes. The view keeps its scroll
-position and delegates instead of rebuilding everything.
+## Displaying collections {#sec-lists}
 
-The sketchbook model exposes roles such as `name` and `strokeCount`. A delegate declares the
-roles it needs as required properties. This adapted example keeps the list and its delegate,
-but leaves out the extra row controls in the real file:
+A view often needs to show a collection, such as a list of sketches. A **model** supplies
+the data; a **delegate** describes how to display one item. The view creates delegates as
+needed and keeps them in step with the model.
+
+Sketchbook's list model exposes roles such as `name` and `strokeCount`. A delegate declares
+the roles it uses as required properties:
 
 ::: {.adapted source="src/Sketchbook/SketchbookPage.qml"}
 
@@ -69,31 +86,30 @@ ListView {
 
 :::
 
-When a sketch is added, the C++ model announces the insertion before and after changing its
-data. The view can then create just the new delegate:
-
-::: {.snippet source="src/Sketchbook/SketchListModel.cpp"}
-
-```cpp
-void SketchListModel::prepend
-    endInsertRows();\n}
-```
-
-:::
-
-## Layout follows intent {#sec-positioning}
-
-Use anchors for a relationship to an edge, layouts for a row or column, and positioners for
-simple repeated content. Keep logic small. If a QML function starts making decisions about
-application state, move that decision to C++.
-
-Anchors express relationships such as filling a parent. Layouts share available space and
-respect implicit, minimum, and preferred sizes. Positioners arrange children without the full
-layout negotiation. Choose the smallest mechanism that expresses the intended relationship,
-and avoid assigning geometry that a layout already controls.
+When the model reports an insertion, removal or change, the view can update the affected
+items without rebuilding the entire collection. The view describes how the data appears;
+the model remains responsible for the data.
 
 ::: {.more}
-**Template:** `src/Canvas/CanvasPage.qml` and `src/Sketchbook/SketchListModel.cpp`
+**Read more:** [Models and Views in Qt Quick](https://doc.qt.io/qt-6/qtquick-modelviewsdata-modelview.html).
+:::
 
-**Read more:** [QML coding conventions](https://doc.qt.io/qt-6/qml-codingconventions.html).
+## Arranging the interface {#sec-positioning}
+
+QML offers several ways to describe how items relate to one another. Choose the one that
+matches the relationship you want:
+
+- **Anchors** position an item relative to its parent or siblings, such as filling a parent
+  or aligning two edges.
+- **Positioners**, such as `Row` and `Column`, arrange items in a simple sequence.
+- **Layouts**, such as `RowLayout` and `ColumnLayout`, also manage how their children share
+  available space and respond to resizing.
+
+Let a layout control its children's geometry. Use properties such as `Layout.fillWidth` and
+`Layout.preferredWidth` to express what an item needs, rather than assigning its position or
+size directly.
+
+::: {.more}
+**Read more:** [Qt Quick Layouts](https://doc.qt.io/qt-6/qtquicklayouts-overview.html),
+[Positioning with Anchors](https://doc.qt.io/qt-6/qtquick-positioning-anchors.html).
 :::

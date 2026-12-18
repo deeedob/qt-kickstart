@@ -1,192 +1,100 @@
-# Patterns serve the flow {#sec-patterns}
+# Presentation patterns {#sec-patterns}
 
-A presentation pattern is useful when it makes state changes easier to follow. It is not a
-badge to apply to every class.
+Presentation patterns organize how a view and its state work together. Choose one when it
+makes a feature easier to understand, test and change, not simply to give the design a name.
 
-## MVVM gives a view a model {#sec-mvvm}
+## Model–View–ViewModel {#sec-mvvm}
 
-Use a view model when a screen needs commands and derived state. QML binds to that model and
-does not know where its data comes from. Sketchbook's list view model opens, creates, renames,
-and deletes sketches.
+A screen often needs more than raw application data. It may need a selected item, a display
+name or actions such as creating and renaming. **Model–View–ViewModel (MVVM)** separates those
+concerns into three parts:
 
-The view model exposes the state the screen needs, rather than asking the view to inspect
-storage or domain objects. It can then be tested without instantiating the screen. MVC makes
-a different split between a model, view, and controller; the names matter less than where
-state and decisions actually live.
+- The **model** holds the application's data and behavior.
+- The **view** presents information and receives user input.
+- The **view model** connects the two, exposing the state and actions the view needs.
 
-```{mermaid}
-flowchart LR
-    V[View: QML] -- commands --> VM[View model: C++]
-    VM -. properties and signals .-> V
-    VM -- reads and writes --> M[Model and storage]
-```
+In a Qt Quick application, the view is usually QML. A C++ view model can expose properties for
+QML to bind to and invokable methods for user actions. The view model works with the underlying
+data without needing to know which controls display it.
 
-Sketchbook's view model exposes the sketch list and the open name as state. The page calls
-commands such as `create()` and `rename()`; validation and storage stay behind those commands.
-A Qt Test can construct the view model, call a command, and inspect the resulting model without
-loading QML.
+Sketchbook's `SketchbookViewModel`, for example, exposes the list and the name of the open
+sketch, as well as actions for managing sketches:
 
-## A notification manager shares feedback {#sec-notification-flow}
-
-A user needs feedback when an action succeeds, fails, or needs a decision. Without a shared
-place for that feedback, each screen must decide where to show messages and what to do when
-several arrive at once. A notification manager gives the application one place to present them.
-
-This is useful when C++ performs work on behalf of different screens. The code that detects
-an event can post a message without reaching into a QML object. The view can then show brief
-feedback without interrupting the user, or ask for a decision when the work cannot continue
-without one. Use notifications for events that matter to the user; routine background work
-usually needs no message.
-
-Sketchbook uses `App::Notify::NotificationManager` for feedback from C++. For example, moving
-through the drawing history posts a short message:
-
-::: {.snippet source="src/Sketchbook/SketchbookViewModel.cpp"}
+::: {.adapted source="src/Sketchbook/SketchbookViewModel.hpp"}
 
 ```cpp
-    connect(&m_canvas, &Canvas::CanvasStore::historyMoved
-    });\n    m_storage.list();
+class SketchbookViewModel : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(App::Sketchbook::SketchListModel *model READ model CONSTANT FINAL)
+    Q_PROPERTY(QString openName READ openName NOTIFY openNameChanged FINAL)
+
+public:
+    Q_INVOKABLE void create();
+    Q_INVOKABLE void rename(int row, const QString &name);
+};
 ```
 
 :::
 
-A shared manager is helpful when messages come from several features or need consistent
-presentation. A simple label or dialog can be enough when feedback belongs to one screen.
+The QML view can display `openName` and call `create()` without handling storage itself. The
+view model can also be tested without loading the interface.
 
-Use `postMessage()` for short feedback. You can ignore its return value: the manager owns the
-notification. For example, in QML:
+The trade-off is an extra layer: properties and actions need to be designed and maintained.
+That separation pays off when a screen has meaningful presentation logic, but a small
+component may be clearer with just its own properties and signals.
 
-```qml
-root.notifications.postMessage(qsTr("Saved"))
-```
+## Flux-inspired state flow {#sec-flux}
 
-To add actions or select a presentation, pass options and their owning `QObject` to
-`post()`. The returned `Notification` emits `finished(reason, actionId)` once. Pass an
-optional third argument to connect a completion callback before the notification is
-published, or observe the signal yourself. The manager cancels the notification after its
-context is destroyed. Posting returns null if the context is invalid, the manager has shut
-down, or the notification finishes during posting. Sketchbook uses action IDs to handle
-save recovery.
+When several parts of an interface can change the same state, it can become hard to follow
+what caused a change. **Flux** addresses this with a one-way flow: a user interaction produces
+an **action**, a **store** updates its state, and the view observes the result.
 
-Import the feature to use its components:
+The original Flux architecture routes actions through a central dispatcher to stores.
+Sketchbook uses a simpler, **Flux-inspired** approach: the canvas store handles its own
+actions and uses a **reducer** to produce the next sketch.
 
-```qml
-import App.Notify
+For example, adding a stroke creates an action and passes it, together with the current
+sketch, to the reducer:
 
-NotificationHost {
-    manager: root.notifications
-}
-```
-
-C++ uses `App::Notify::Severity::Warning`; QML uses `Notify.Severity.Warning`.
-`NotifyTypes.hpp` groups the enums and the `Options` and `Action`
-value types. The `Notify` QML namespace exposes the C++ enums directly. Structured
-values use `options` and `action` in QML.
-
-`NotificationHost` has separate `notificationDelegate` and `decisionDelegate` components.
-Both expose the active delegate and have a built-in default; assign a component to replace it.
-Assigning null removes the delegate. Use a conditional `Binding` to restore the default after a
-temporary override.
-The notification delegate is a list delegate with a required `notification` property. Custom
-cards must report presentation and pause state through `notification.setPresentationState()`
-so passive timeouts run only while visible. A decision delegate binds its `notification` to
-the manager's `currentDecision`, handles its own keyboard focus, and calls `choose()` or
-`dismiss()` on the notification. `NotificationDialog` owns the modal presentation; the host
-coordinates the queue.
-
-Build and run the manual notification test to exercise the API and compare custom views:
-
-```sh
-cmake --build --preset dev --target man_notify
-build/dev/tests/manual/Notify/man_notify
-```
-
-The target requires `BUILD_TESTING` and is excluded from the default build and CTest.
-It can post notifications and decisions, queue requests, and change a notification's
-presentation. The regular test suite runs offscreen without waiting for input.
-
-## Flux makes edits explicit {#sec-flux}
-
-Use Flux when a stateful editor benefits from one direction of change: a view dispatches an
-action, a store produces new state, and the view observes it. Undo and redo fit this model
-naturally because the store owns history.
-
-The canvas view sends editing commands to the store. For an edit, the store reduces an action
-into a new sketch state and notifies its observers. Undo and redo instead move through the
-stored history. Flux is a useful fit here, not a requirement for every screen.
-
-```{mermaid}
-flowchart LR
-    V[View] -- action --> S[Store]
-    S -- state and action --> R[Reducer]
-    R -- next state --> S
-    S -. changed .-> V
-```
-
-Canvas represents actions with `std::variant`. Its reducer receives a sketch value and an
-action, then returns the next sketch. The store keeps snapshots and moves an index through them
-for undo and redo. A new edit after undo discards the redo branch; immutable strokes let the
-snapshots share the point data instead of copying every stroke. The history has a size limit.
-
-The reducer handles the different action types in one place. It receives a sketch by value,
-applies the action to that copy, and returns the result:
-
-::: {.snippet source="src/Canvas/CanvasStore.cpp"}
+::: {.adapted source="src/Canvas/CanvasStore.cpp"}
 
 ```cpp
-[[nodiscard]] Sketch reduce(Sketch sketch, const Action &action)
-        return sketch;\n    }
+dispatch(reduce(sketch(), Actions::AddStroke{ stroke }));
 ```
 
 :::
 
-`std::visit` selects the handler for the action held in the variant. For example, `Actions::AddStroke`
-appends a stroke to the copied sketch, while `Actions::Clear` removes its strokes. The function returns
-that next state without modifying the stored snapshot.
+The reducer applies the action to a copy of the sketch and returns the result. The store then
+records the new state and notifies the view. Other edits, such as clearing the canvas, follow
+the same path.
 
-The store decides whether the resulting state belongs in history. A new edit drops states
-after the current position, so redo no longer leads to a discarded branch:
+This makes changes easier to trace: look at the action to see *what happened* and at the
+reducer to see *how state changes*. The trade-off is more structure: actions, state updates
+and notifications all need to be maintained. For a small feature, direct property changes may
+be easier to understand.
 
-::: {.snippet source="src/Canvas/CanvasStore.cpp"}
+Sketchbook also keeps earlier sketch states as **snapshots** for undo and redo. That fits its
+editing flow, but snapshots are an implementation choice, not a requirement of Flux. They use
+memory, so a larger document may need a different approach to history.
 
-```cpp
-void CanvasStore::dispatch(Sketch next)
-    moveTo(m_history.size() - 1);\n}
-```
-
+::: {.more}
+**Read more:** [Flux In-Depth Overview](https://facebookarchive.github.io/flux/docs/in-depth-overview/).
 :::
 
-The equality check skips edits that make no change. `resize()` drops the redo branch,
-`push_back()` saves the new state, and `moveTo()` selects it and notifies observers. The size
-check removes the oldest snapshot when the history reaches its limit.
+## Choosing an approach {#sec-choosing}
 
-Undo does not create another action or reverse a stroke. It moves to the previous snapshot;
-`moveTo()` updates the current position and emits the notifications views and storage need.
+Start with the simplest arrangement that makes the feature clear. A small QML component or a
+QObject with properties may be enough.
 
-::: {.snippet source="src/Canvas/CanvasStore.cpp"}
+A **view model** can help when a screen has presentation state and actions that are worth
+keeping separate from its controls. An **action-and-store flow** can help when many edits
+affect shared state and you want to make those changes explicit.
 
-```cpp
-void CanvasStore::undo()
-        Q_EMIT historyMoved(false);\n    }\n}
-```
-
-:::
-
-## Choose the smallest pattern {#sec-choosing}
-
-A simple form may need only a QObject with properties. Add a view model when it clarifies a
-screen. Add a store when explicit actions and history pay for themselves. The pattern should
-remove decisions from the view, not create another layer of naming.
-
-| Feature | A useful starting point | Why |
-|---|---|---|
-| Lists, forms, settings | MVVM | Properties and commands map naturally to controls. |
-| An editor with history | Flux | Explicit edits and snapshots make undo easier to reason about. |
-| A display-only component | QML with required properties | It may not need a separate state object. |
-
-These are tradeoffs, not rules. Keeping snapshots uses memory, and a large document may need a
-different history representation. Mixing patterns by feature is fine: Sketchbook uses MVVM
-for its list and Flux for the canvas.
+These approaches are not mutually exclusive or application-wide commitments. Sketchbook uses
+a view model for the sketch list and a Flux-inspired store for the canvas. Choose the
+separation that helps each feature, and accept the extra structure only when it solves a real
+problem.
 
 ::: {.more}
 **Template:** `src/Canvas/CanvasStore.hpp` and `src/Sketchbook/SketchbookViewModel.hpp`

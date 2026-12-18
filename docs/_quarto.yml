@@ -31,7 +31,7 @@ book:
         - 03-build.qmd
         - 04-dependencies.qmd
         - 05-git.qmd
-    - part: "Develop the application"
+    - part: "Building the application"
       chapters:
         - 06-qt-runtime.qmd
         - 07-qml.qmd

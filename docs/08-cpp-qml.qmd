@@ -1,155 +1,256 @@
-# C++ and QML meet at types {#sec-cpp-qml}
+# Connecting C++ and QML {#sec-cpp-qml}
 
-A QML module is the contract between compiled code and views. Register types declaratively,
-pass view-specific objects as required inputs, and keep ownership visible.
+QML and C++ need a shared understanding of the objects and data they exchange. Qt provides
+that through its type and meta-object systems: C++ declares what it exposes, and QML can use
+that information to read state, call actions and respond to signals.
 
-## Modules name the contract {#sec-qml-modules}
+## Making C++ types available {#sec-qml-modules}
 
-`qt_add_qml_module()` builds QML, C++ registrations, and tooling data together. Static
-modules also need their plugin linked into each executable or QML test that imports them.
+QML needs to know a C++ type before it can name it in a property or use its registered
+members. Register the type in a QML module; the module's URI is the name QML imports.
 
-The module URI is the name QML imports. A class registered with `QML_ELEMENT` or
-`QML_NAMED_ELEMENT` becomes a type in that module, and the generated type information lets
-`qmllint` and the QML language server check properties and methods. `STATIC` works well for a
-module private to one executable; its plugin must be linked as well as the backing library,
-or the module's registration can be missing at runtime.
+For QObject classes, `QML_ELEMENT` registers the class under its C++ name:
 
-::: {.snippet source="src/App/CMakeLists.txt"}
+::: {.adapted source="src/Sketchbook/SketchListModel.hpp"}
 
-```cmake
-qt_add_qml_module(app_module
-        app.svg\n)
+```cpp
+class SketchListModel : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+};
 ```
 
 :::
 
-## Required properties pass dependencies {#sec-required}
+`QML_NAMED_ELEMENT` lets you choose the QML name instead. Canvas keeps its C++ name:
 
-`main()` owns long-lived application objects. It gives QML the objects it needs through
-`setInitialProperties()`, and a root component declares matching required properties. This
-makes a missing dependency fail while the view loads.
+::: {.adapted source="src/Canvas/CanvasStore.hpp"}
 
-Each page can pass a dependency on to a child using another required property. Types created in
-`main()` can declare `QML_UNCREATABLE`, so QML can use their type information but cannot create
-an unconnected second instance. This also makes a page straightforward to construct in a test.
+```cpp
+class CanvasStore : public QObject
+{
+    Q_OBJECT
+    QML_NAMED_ELEMENT(CanvasStore)
+    QML_UNCREATABLE("Created in main() and passed to Main.qml as a required property")
+};
+```
 
-The other side of the contract is in `Main.qml`: its root window requires the same typed
-properties that `main()` supplies. This adapted excerpt omits the window's visual content:
+:::
+
+`QML_UNCREATABLE` lets QML name and use the type, but prevents it from creating an instance.
+C++ creates and owns the store, then passes it to the view as shown in @sec-composition-root.
+Passing an object to QML normally leaves ownership with C++; an object returned by an
+invokable method is an exception and may become QML-owned unless it has a parent or ownership
+is explicitly kept in C++.
+
+Not every type needs an identity or a lifetime of its own. A value type groups related data.
+`Q_GADGET` gives it meta-object information without making it a QObject, and `QML_VALUE_TYPE`
+registers it for QML. Unlike a QObject, a value is copied rather than shared by identity.
+`QML_STRUCTURED_VALUE` lets QML construct it from named fields:
+
+::: {.adapted source="src/Notify/NotifyTypes.hpp"}
+
+```cpp
+class Action
+{
+    Q_GADGET
+    QML_VALUE_TYPE(action)
+    QML_STRUCTURED_VALUE
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString text MEMBER text FINAL)
+
+public:
+    QString id;
+    QString text;
+};
+```
+
+:::
+
+Enums give choices meaningful names. Use `Q_ENUM` for an enum in a QObject class, or
+`Q_ENUM_NS` for one in a registered namespace:
+
+::: {.adapted source="src/Notify/NotifyTypes.hpp"}
+
+```cpp
+namespace App::Notify {
+Q_NAMESPACE
+QML_NAMED_ELEMENT(Notify)
+
+enum class Severity { Information, Success, Warning, Error };
+Q_ENUM_NS(Severity)
+}
+```
+
+:::
+
+QML can import the module and use both the named choices and the structured value:
 
 ```qml
+import QtQuick
 import App.Notify
 
-ApplicationWindow {
-    required property NotificationManager notifications
-    required property SketchbookViewModel sketchbook
-    required property CanvasStore canvas
+QtObject {
+    property int severity: Notify.Severity.Warning
+    property action retryAction: ({
+        id: "retry",
+        text: qsTr("Retry")
+    })
 }
 ```
 
-By contrast, a helper that belongs to one view can be a creatable QML type. QML then creates
-and owns an instance for that view. Shared stores and services usually need a longer, explicit
-lifetime, which is why the template creates them in the application runtime.
+Sketchbook keeps these related declarations in the feature's `NotifyTypes.hpp`. The generated
+type information helps QML tools check how the types are used.
 
-::: {.snippet source="src/App/ApplicationRuntime.cpp"}
-
-```cpp
-    m_engine->setInitialProperties({
-    });
-```
-
+::: {.more}
+**Read more:** [Defining QML Types from C++](https://doc.qt.io/qt-6/qtqml-cppintegration-definetypes.html),
+[QML integration macros](https://doc.qt.io/qt-6/qqmlintegration-h.html) and
+[Data Ownership](https://doc.qt.io/qt-6/qtqml-cppintegration-data.html#data-ownership).
 :::
 
-## Enums and models stay typed {#sec-qml-enums}
+## Models from C++ {#sec-cpp-models}
 
-Register enums with `Q_ENUM` on a QML type. In QML, enum values are numbers, so annotate
-parameters as `int`. For user-visible collections, expose a `QAbstractListModel` rather
-than a JavaScript array with copied state.
+For a changing collection, a C++ model provides the data and reports which items change. QML
+can display it without maintaining a separate copy. A `QAbstractListModel` exposes each
+kind of data through a **role**.
 
-Sketchbook also exposes canvas enums through a registered namespace: `Q_NAMESPACE` and
-`Q_ENUM_NS` provide Qt metadata, and QML refers to a value such as `Canvas.Background.Dots`. A model's
-`roleNames()` gives each piece of row data a name; a delegate declares those roles as required
-properties. Precise change signals tell the view which rows to update.
+`SketchListModel::roleNames()` gives those roles the names a QML delegate can use:
 
-This adapted declaration exposes canvas values in
-[CanvasTypes.hpp](https://github.com/deeedob/qt-kickstart/blob/main/src/Canvas/CanvasTypes.hpp):
-
-```cpp
-namespace App::Canvas {
-Q_NAMESPACE
-QML_NAMED_ELEMENT(Canvas)
-
-enum class Background { Plain, Dots, Ruled };
-Q_ENUM_NS(Background)
-}
-```
-
-The canvas settings view can then use `Canvas.Background.Dots` when calling the store, instead of relying
-on a number whose meaning is unclear. The header belongs to the canvas QML module so the build
-can generate its type information.
-
-`SketchListModel::roleNames()` connects the C++ roles to the names QML delegates request:
-
-::: {.snippet source="src/Sketchbook/SketchListModel.cpp"}
+::: {.adapted source="src/Sketchbook/SketchListModel.cpp"}
 
 ```cpp
 QHash<int, QByteArray> SketchListModel::roleNames() const
-        { StrokeCountRole, "strokeCount"_ba },\n    };\n}
+{
+    return {
+        { NameRole, "name"_ba },
+        { StrokeCountRole, "strokeCount"_ba },
+    };
+}
 ```
 
 :::
 
-When a row changes, the model emits `dataChanged()`. For an insertion or removal, it brackets
-the mutation with the appropriate begin and end calls. Those signals let a view update the
-affected delegates instead of rebuilding its whole list and losing its position.
+The delegate declares the same names as typed required properties:
 
-## Values and identity {#sec-value-types}
+::: {.adapted source="src/Sketchbook/SketchbookPage.qml"}
 
-Objects and values cross the boundary differently. A `QObject` can have identity, ownership,
-and signals. A value such as a number, color, point, or list is passed as a value; changing a
-copy does not notify the original property. When the owning property changes, its notify signal
-lets a binding read the new value. A model is a better fit for a changing, user-visible list
-because it can describe individual row changes.
+```qml
+ItemDelegate {
+    required property string name
+    required property int strokeCount
 
-## Singleton state is rare {#sec-singletons}
+    text: name
+}
+```
 
-Use an external QML singleton only for genuine app-wide state, such as the application
-controller. Most state belongs to the view model or store supplied to one screen.
-
-## Lifetimes cross the boundary {#sec-lifetimes}
-
-QML can hold a reference to a C++ object without owning it. An object passed from `main()`
-must outlive the QML engine and its views. A QObject returned from an invokable can instead
-become QML-owned unless it has a parent, so make ownership explicit when exposing one.
-
-A notification separates ownership from relevance. The notification manager owns
-the live `Notification`, while its explicit QObject context determines how long it is
-useful. Destroying that context cancels the notification, even if a card or dialog is open.
-A notification that must survive navigation uses a context that survives the page.
-
-Pass an optional completion callback to `post(options, context, callback)` in C++ or QML.
-The callback receives the finish reason and action ID while the context remains alive.
-Callers can also observe the returned notification's `finished` signal.
-
-## Custom rendering has a thread boundary {#sec-custom-items}
-
-Use ordinary QML components when composition is enough. For drawing that needs many custom
-shapes, a `QQuickItem` can provide scene graph nodes. Sketchbook's `StrokeItem` does this for
-strokes. The scene graph can run on a render thread, so synchronize item state at Qt's
-rendering boundary and do not touch GUI objects from that thread.
-
-`updatePaintNode()` is the point where an item updates scene graph nodes. Qt calls it during
-scene graph synchronization while the GUI thread is blocked, so the item can transfer the
-state needed for rendering. The returned nodes belong to the scene graph and may be reused on
-later frames. Do not treat that synchronization window as permission to access GUI objects
-freely from other render-thread code.
-
-::: {.more}
-**Read more:** [Qt Quick scene graph](https://doc.qt.io/qt-6/qtquick-visualcanvas-scenegraph.html)
-and [C++ and QML ownership](https://doc.qt.io/qt-6/qtqml-cppintegration-data.html#data-ownership).
 :::
 
-::: {.more}
-**Template:** `src/App/main.cpp`, `src/App/CMakeLists.txt`, and `src/Canvas/CanvasStore.hpp`
+The model also reports insertions, removals and updates, so the view can keep its delegates
+in step with the data. @sec-lists shows the view and delegate together.
 
-**Read more:** [Defining QML types from C++](https://doc.qt.io/qt-6/qtqml-cppintegration-definetypes.html).
+::: {.more}
+**Read more:** [Using C++ Models with Qt Quick Views](https://doc.qt.io/qt-6/qtquick-modelviewsdata-cppmodels.html).
+:::
+
+## App-wide state with singletons {#sec-singletons}
+
+A QML singleton gives views access to a shared instance by type name. Use it for genuinely
+app-wide state; for state belonging to one screen, a required property keeps the dependency
+explicit and makes the view easier to reuse.
+
+Sketchbook exposes `AppController` as a singleton for application-wide information and
+settings, including the current language and theme:
+
+::: {.adapted source="src/AppController.hpp"}
+
+```cpp
+class AppController : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    QML_UNCREATABLE("Created in main() and registered with setExternalSingletonInstance()")
+    Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged FINAL)
+    Q_PROPERTY(bool darkTheme READ darkTheme WRITE setDarkTheme NOTIFY darkThemeChanged FINAL)
+};
+```
+
+:::
+
+Since Qt 6.12, `setExternalSingletonInstance()` lets us create and own the singleton in C++
+and make the same instance available to QML. The application runtime supplies it before
+loading the interface:
+
+::: {.snippet source="src/ApplicationRuntime.cpp"}
+
+```cpp
+    if (!m_engine->setExternalSingletonInstance("App"_L1, "AppController"_L1, m_controller.get())) {
+        qCCritical(lcRuntime) << "Cannot register application controller";
+        return false;
+    }
+```
+
+:::
+
+The engine does not take ownership, so the controller must outlive it. QML can then read
+`AppController.language` or `AppController.darkTheme` wherever the module is imported.
+
+::: {.more}
+**Read more:** [Singletons in QML](https://doc.qt.io/qt-6/qml-singleton.html) and
+[`QQmlEngine::setExternalSingletonInstance()`](https://doc.qt.io/qt-6/qqmlengine.html#setExternalSingletonInstance).
+:::
+
+## Custom rendering in Qt Quick {#sec-custom-items}
+
+Not every C++ type exposed to QML holds data. A `QQuickItem` can also be a visual part of the
+interface. Sketchbook uses `StrokeItem` to render drawing strokes:
+
+::: {.adapted source="src/Canvas/StrokeItem.hpp"}
+
+```cpp
+class StrokeItem : public QQuickItem
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(double penWidth READ penWidth WRITE setPenWidth NOTIFY penWidthChanged FINAL)
+
+    // ...
+
+Q_SIGNALS:
+    void penWidthChanged();
+    void strokeFinished(const QList<QPointF> &points);
+
+protected:
+    QSGNode *updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data) override;
+};
+```
+
+:::
+
+QML uses it like another visual item: it fills the paper, supplies the store and pen settings,
+and handles a finished stroke:
+
+::: {.adapted source="src/Canvas/CanvasPage.qml"}
+
+```qml
+StrokeItem {
+    anchors.fill: parent
+    store: root.store
+    penColor: root.penColor
+    penWidth: root.penWidth
+    onStrokeFinished: points => root.store.addStroke(points, root.penColor, root.penWidth)
+}
+```
+
+:::
+
+The item sets `ItemHasContents` to tell Qt it draws content. It updates its scene graph nodes
+in `updatePaintNode()`, at Qt's synchronization boundary. The scene graph may render on a
+separate thread, so follow Qt's threading rules when sharing state with rendering code.
+
+::: {.more}
+**Template:** `src/Canvas/StrokeItem.hpp`, `src/Canvas/StrokeItem.cpp`
+
+**Read more:** [Qt Quick Scene Graph](https://doc.qt.io/qt-6/qtquick-visualcanvas-scenegraph.html).
 :::

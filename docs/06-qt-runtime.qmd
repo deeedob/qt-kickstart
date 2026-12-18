@@ -1,142 +1,154 @@
-# The event loop stays free {#sec-runtime}
+# The Qt runtime {#sec-runtime}
 
-Qt delivers input, timers, and queued work through an event loop. If the main thread waits,
-the app stops reacting. This one idea explains most Qt rules.
+Qt applications respond to events, communicate through signals and manage objects with
+explicit lifetimes. Understanding these pieces helps you keep an application responsive
+and its objects safe.
 
 ## The event loop {#sec-event-loop}
 
-`QGuiApplication::exec()` starts the main event loop. It waits for input, timer, and other
-events, delivers them to their objects, and gives the application a chance to update the next
-frame. Each handler must return before the loop can deliver the next event on that thread.
+A Qt application is **event-driven**. Rather than running one sequence from start to finish,
+it responds to things that happen over time: a user presses a button, a timer expires or a
+background operation finishes.
+
+At the centre of this model is the **event loop**. It waits for work and delivers it to the
+objects that handle it. `QGuiApplication::exec()` starts the main event loop; it keeps the
+application responding until it exits.
 
 ```{mermaid}
 flowchart LR
-    W[Wait] --> E[Receive event] --> H[Run handler]
-    H --> U[Update state and bindings] --> R[Prepare next frame] --> W
+    W[Wait for work] --> E[Deliver event] --> H[Run handler] --> W
 ```
 
-A long computation in a handler blocks input and prevents the interface from responding. A
-timer or asynchronous result lets the handler return; CPU-heavy or blocking work belongs on
-another thread. Even repeated short updates can cause a stall if each one starts expensive work.
+A handler runs on its thread until it returns. While a handler is busy on the main thread,
+that thread cannot process more input or carry out its other event-loop work. A long-running
+operation can therefore make the window feel frozen.
 
-## Properties drive the view {#sec-properties}
+Qt Quick uses a **retained** scene graph: it keeps a representation of the interface between
+frames and updates it as the interface changes. The application describes its state rather
+than drawing the whole interface from each event handler. Rendering can run on a separate
+thread, but the main thread still needs to process input and interface updates.
 
-A `Q_PROPERTY` plus a notify signal is observable state. QML binds to it and updates after
-the signal. Sketchbook exposes canvas state this way, which leaves QML declarative.
+Keep handlers short. When work may block or take a long time, let the handler return and
+arrange for the result to arrive later. @sec-threads explains how to do that safely.
 
-For example, `StrokeItem` declares `penWidth` with `READ penWidth`, `WRITE setPenWidth`,
-and `NOTIFY penWidthChanged`. QML can read or change the property and observe changes. The
-setter shows how the contract works:
-
-::: {.snippet source="src/Canvas/StrokeItem.cpp"}
-
-```cpp
-void StrokeItem::setPenWidth(double width)
-    Q_EMIT penWidthChanged();\n
-```
-
+::: {.more}
+**Read more:** [The event loop](https://doc.qt.io/qt-6/qcoreapplication.html#exec) and
+[Qt Quick Scene Graph](https://doc.qt.io/qt-6/qtquick-visualcanvas-scenegraph.html).
 :::
 
-- The equality check returns when the value has not changed, avoiding unnecessary updates.
-- `m_penWidth = width` updates the state the getter returns.
-- `Q_EMIT penWidthChanged()` tells Qt to re-evaluate bindings that read the property.
+## Signals and observable state {#sec-signals}
 
-The canvas slider binds its value to `root.penWidth` and writes back through the property
-when the user moves it. The declaration in `StrokeItem.hpp` connects that QML property to
-this getter, setter, and signal. `CONSTANT` describes a property that never changes; `FINAL`
-tells the type system a subclass will not override it.
+Events bring work into the application; signals let objects react to changes in other objects.
+Objects often need to react when something changes, without knowing all the other parts of the
+application that care. A **signal** announces that something happened; a **slot** is a
+function connected to respond. The sender does not need to know who is listening.
 
-## Signals cross boundaries {#sec-signals}
+This helps keep dependencies pointed in one direction. For example, a store can announce that
+its state changed without knowing which views show it. A view can be added, removed or replaced
+without changing the store.
 
-A signal announces a change without knowing its listeners. Use typed connections. Give lambdas
-a context object so Qt disconnects them when that object dies.
+A Qt property can expose that state for others to read. Its **notify signal** tells QML when
+the value may have changed, so bindings can read it again. The property describes what is true
+now; the signal announces that something changed.
 
-With the default connection, a receiver in the emitting thread runs immediately. A receiver
-in another thread receives a queued event, which its event loop handles later. A queued
-connection needs a running event loop in the receiver's thread.
+Signals are not necessarily asynchronous. With the default connection, a slot in the emitting
+thread runs immediately; a receiver in another thread is normally called later through its event
+loop. When connecting a lambda, provide a context object so Qt can disconnect it when that
+context is destroyed. @sec-threads covers communication between threads.
 
-Qt's meta-object compiler, `moc`, generates the machinery for classes marked `Q_OBJECT`.
-It gives signals, properties, and invokable methods the metadata Qt and QML use. The template
-spells the keywords `Q_SIGNALS`, `Q_SLOTS`, and `Q_EMIT` because it disables Qt's short keyword
-macros to avoid clashes with other libraries.
+::: {.callout-warning}
+## Watch for feedback loops
 
-## Ownership has one answer {#sec-ownership}
+A slot can change state and emit another signal. If that path leads back to the original
+change, it can trigger repeatedly. Keep the direction of change clear, and emit a property's
+notify signal only when its value actually changes.
+:::
 
-A parent owns its child. A value owns itself. A `std::unique_ptr` owns its pointee. Pick one.
-A parented QObject in a `unique_ptr` has two owners and can be deleted twice.
+::: {.callout-note}
+## Disconnecting a signal
 
-For a QObject with a parent, destroying the parent destroys its children. An unparented object
-can instead live on the stack, as a member, or under an owning pointer. The important question
-is who destroys it and whether any view or connection can outlive that owner.
+To stop a connection before its sender or context is destroyed, keep the connection returned
+by `connect()` and pass it to [`QObject::disconnect()`](https://doc.qt.io/qt-6/qobject.html#disconnect).
+Already queued calls may still be delivered.
+:::
 
-## Work leaves the UI thread {#sec-threads}
+::: {.more}
+**Read more:** [Signals & Slots](https://doc.qt.io/qt-6/signalsandslots.html) and
+[The Qt Property System](https://doc.qt.io/qt-6/properties.html).
+:::
 
-File operations can block the event loop. Choose the mechanism by the work's shape: use
-`QtConcurrent` for an independent task with a result, and a worker object on a `QThread` when
-operations need one long-lived, ordered event loop.
+## Ownership and lifetime {#sec-ownership}
 
-### One-shot work: QtConcurrent
+Every object needs a clear owner: something responsible for destroying it when it is no longer
+needed. Clear ownership prevents both objects that live too long and references to objects that
+have already gone away.
 
-`QtConcurrent::run()` is a good fit for an independent operation with a finite input and
-result. Copy the input into the task, return a value, then handle it through a context-bound
-continuation:
+Qt's parent–child relationship provides one way to express this. When a parent `QObject` is
+destroyed, it destroys its children. For other objects, C++ values and `std::unique_ptr` can
+make ownership explicit.
 
-The continuation runs in the context object's thread and is canceled if that object is
-destroyed. The task itself does not access the object. Destroying a future does not cancel its
-running work, and `QtConcurrent::run()` futures cannot be canceled.
+Choose one clear owner rather than giving a QObject both a parent and an independent owning
+pointer. Whether that combination fails depends on destruction order, which makes the lifetime
+harder to reason about.
 
-### Ordered I/O: QObject on QThread
+Connections have lifetimes too. Qt disconnects connections when their sender or context object
+is destroyed, but objects captured by a lambda still need to remain valid when it runs. The
+objects passed from C++ to QML must also live long enough for the views that use them.
 
-Sketchbook has related stateful operations: list, load, save, rename, duplicate, and remove
-must share recovery state and execute in submission order. `SketchStorage` remains a GUI-thread
-facade. It moves a separate worker to one thread and sends commands with queued invocations:
+::: {.more}
+**Read more:** [Object Trees & Ownership](https://doc.qt.io/qt-6/objecttrees.html) and
+[QObject](https://doc.qt.io/qt-6/qobject.html).
+:::
+
+## Work across threads {#sec-threads}
+
+Long-running work must not block the event loop that keeps the interface responsive. Some Qt
+APIs, including networking, offer asynchronous operations. For other work, use a background
+task or worker and deliver the result back to the receiving object's thread.
+
+Sketchbook moves its storage worker to a `QThread`. When the user opens a sketch, the view
+model calls `SketchStorage::load()`, which queues the request to that worker:
 
 ::: {.snippet source="src/Sketchbook/SketchStorage.cpp"}
 
 ```cpp
-SketchStorage::SketchStorage(QString directory, QObject *parent)
-m_thread.start();\n}
+void SketchStorage::load(const QString &id, quint64 requestId)
+{
+    QMetaObject::invokeMethod(
+        m_worker, [worker = m_worker, id, requestId] { worker->load(id, requestId); },
+        Qt::QueuedConnection);
+}
 ```
 
 :::
 
-The `QThread` object stays in the facade's thread; only the worker changes affinity. A queued
-invocation runs in the worker's thread, so the GUI never calls worker methods directly. The
-facade passes command data by value, and the worker posts results back to the facade through
-queued context-bound invocations.
+The worker reads the file on its thread, then posts the result back to the storage object:
 
 ::: {.snippet source="src/Sketchbook/SketchStorage.cpp"}
 
 ```cpp
-void SketchStorage::save(const QString &id, SketchDocument document)
-worker->save(id, revision, std::move(document));\n        },\n        Qt::QueuedConnection);\n}
+    void load(const QString &id, quint64 requestId)
+    {
+        post([storage = m_storage, id, requestId, result = read(id)]() mutable {
+            Q_EMIT storage->loaded(id, requestId, result ? std::move(*result) : SketchDocument{},
+                result ? QString{} : std::move(result.error()));
+        });
+    }
 ```
 
 :::
 
-On destruction, the facade queues a stop command after accepted work and joins the thread. The
-worker quits its own event loop when it reaches that marker. The `finished` connection schedules
-worker deletion in its affinity thread:
+`post()` uses `QMetaObject::invokeMethod()` with the storage object and `Qt::QueuedConnection`.
+The view model receives `loaded` on the application thread and updates the state.
 
-::: {.snippet source="src/Sketchbook/SketchStorage.cpp"}
-
-```cpp
-SketchStorage::~SketchStorage()
-m_thread.wait();\n}
-```
-
-:::
-
-::: {.callout-important}
-## QObject affinity is real
-
-Only touch a QObject from its owning thread. Move expensive work away from the UI before it
-can block input or trigger repeated expensive updates. Return plain values through a queued
-signal or a continuation with a GUI-thread context.
-:::
+A `QObject` has **thread affinity**: the thread in which it receives queued calls and events.
+A normal function call does not move work to that thread. The queued handoffs let each object
+handle its own work while the UI remains responsive. For an independent task that only needs
+to produce a result, `QtConcurrent` can be a simpler choice.
 
 ::: {.more}
 **Template:** `src/Sketchbook/SketchStorage.cpp`
 
-**Read more:** [Threads and QObjects](https://doc.qt.io/qt-6/threads-qobject.html).
+**Read more:** [Threads and QObjects](https://doc.qt.io/qt-6/threads-qobject.html) and
+[QThread](https://doc.qt.io/qt-6/qthread.html).
 :::

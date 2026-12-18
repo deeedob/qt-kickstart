@@ -15,8 +15,7 @@ qt-kickstart/
 ├── cmake/               build helpers
 ├── docs/                documentation
 ├── external/            third-party sources
-├── src/
-│   ├── App/             application startup and wiring
+├── src/                 application startup and wiring
 │   ├── Canvas/          drawing
 │   ├── Controls/        shared controls and theme
 │   ├── Notify/          notifications
