@@ -1,10 +1,9 @@
 # Welcome {.unnumbered}
 
 This guide teaches the concepts behind a cross-platform application built with Qt Quick:
-how to structure it, build it, connect C++ to QML, test it, and ship it to Windows, macOS
-and Linux, with a look at mobile. It explains ideas, not APIs. Each section covers one idea
-in a few sentences and a short snippet, then links to the documentation that holds the
-details.
+how to structure it, build it, connect C++ to QML, test it, and ship it to Windows, macOS,
+Linux and mobile. It explains ideas rather than cataloguing APIs, with links to documentation
+and further reading for the details.
 
 ## The example app
 
@@ -12,7 +11,7 @@ Qt Kickstart is a small Qt Quick application and a guide to the choices that kee
 change. The example app, Sketchbook, stores drawings. It is small enough to read, but real
 enough to test and package.
 
-![Sketchbook's canvas with a triangle and a rectangle.](images/canvas-light.png){width=85%}
+![Sketchbook's canvas.](images/canvas-light.png){width=85%}
 
 ## How to read this guide
 
@@ -23,7 +22,7 @@ Afterwards, come back to single sections when you need them.
 Most sections end with a box like this one:
 
 ::: {.more}
-**Template:** the file in the repository that shows the idea
+**Template:** a file that shows the idea and did not appear above
 
 **Read more:** one link that goes deeper
 :::
