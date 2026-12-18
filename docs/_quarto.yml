@@ -26,7 +26,7 @@ book:
       chapters:
         - 01-shape.qmd
         - 02-layout.qmd
-    - part: "Build the project"
+    - part: "Build and maintain"
       chapters:
         - 03-build.qmd
         - 04-dependencies.qmd

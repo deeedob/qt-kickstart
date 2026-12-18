@@ -1,12 +1,12 @@
-# Collaboration with Git {#sec-git}
+# Working with Git {#sec-git}
 
-Git keeps a project's history as a chain of **commits**. Each commit records a snapshot,
-its author and a message. A useful history lets a teammate understand a change, find a
-regression, undo a mistake or bring a fix to an older release.
+Git records a project's history as **commits**. Each commit captures a snapshot and connects
+it to the history that came before. A useful history helps teammates understand changes, find
+regressions and bring fixes to earlier releases.
 
-This chapter is not a Git course. It explains the decisions a team makes around that
-history: what belongs in a commit and how changes reach the shared branch. For release tags,
-maintenance branches and backports, see @sec-versions-and-backports.
+This chapter focuses on the decisions behind that history: what belongs in a commit, how to
+explain it and how to bring work together. For release tags and backports, see
+@sec-versions-and-backports.
 
 ## Atomic commits {#sec-atomic-commits}
 
@@ -28,152 +28,76 @@ git diff --cached   # review the staged result
 git commit
 ```
 
-On a shared branch, undo a change with a new commit instead of rewriting history. For example,
-`git revert --no-commit <commit>` applies the inverse change so you can inspect it and write
-a `revert:` message explaining why.
-
 ::: {.more}
 **Read more:** [Recording changes to the repository](https://git-scm.com/book/en/v2/Git-Basics-Recording-Changes-to-the-Repository)
 :::
 
-## Keep large media out of history {#sec-large-media}
+## Commit messages explain why {#sec-commit-messages}
 
-Git retains committed files in history, including old versions after you delete or replace
-them. For large images or videos used in a README, consider hosting them outside the
-repository and linking to them. On GitHub, you can upload an image to an issue or pull
-request comment and use the resulting attachment URL. Keep a copy under your control and
-check that the link remains accessible to your readers. For large files the project must
-version, consider [Git LFS](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-git-large-file-storage).
+A diff shows what changed. A commit message explains why: what problem the change solves and
+what a future reader needs to understand its purpose.
 
-## Useful commit messages {#sec-commit-messages}
-
-The diff shows *what* changed. The commit message gives a future reader the reason and the
-context that the code cannot show. Start with a short summary, leave a blank line, then explain
-why the change was needed. Finish with optional metadata, such as an issue reference.
-
-This template uses [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
-a type before the summary tells both people and tools what kind of change it is. An optional
-scope names the affected area.
+This project uses [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+The subject starts with a type, such as `fix` or `feat`, and may include a scope naming the
+affected area. The body explains the reason for the change:
 
 ```{.default filename="Commit message"}
-fix(sketchbook): prevent a crash when opening an empty sketch
+fix(sketchbook): handle empty sketch files
 
 An empty file has no strokes to load. Treat it as an empty sketch so
 users can open it instead of losing access to their work.
-
-Closes: #42
 ```
 
-Here `fix` says this is a bug fix and `sketchbook` names the area. `Closes: #42` is a
-**trailer**, a labelled piece of metadata at the end of the message. Other examples include
-`Co-authored-by:` and links to a review.
+A consistent subject makes history easier to scan and gives tools a way to identify features
+and fixes. The body still needs a human explanation; a prefix cannot supply the context on
+its own.
 
-This project uses `Amends: <sha>` to point to an earlier related commit, for example
-`Amends: 1a2b3c4`. The trailer does not change either commit. To fold a correction into an
-earlier commit, use `git revise` or another history-rewriting tool. For backports,
-`git cherry-pick -x` records the original commit automatically when the pick applies cleanly
-(@sec-backports).
-
-| Type | A change that ... |
-|---|---|
-| `feat` | adds a feature |
-| `fix` | fixes a bug |
-| `docs`, `test`, `style` | changes documentation, tests or formatting |
-| `refactor`, `perf` | restructures code or improves performance |
-| `build`, `ci`, `chore` | changes the build, automation or project maintenance |
-| `revert` | undoes an earlier change |
-
-Use a short, lower-case imperative summary, such as “add” rather than “added”. This template
-requires a body, limits the subject and body prose to 72 characters per line, and omits the
-subject's final period. Conventional Commits itself leaves the body optional and does not set
-those limits: they are this template's choices, checked by its hooks.
-
-Other teams use a plain imperative subject, such as `Prevent a crash on empty sketches`, or
-their own prefixes. The important part is a shared convention. Conventional Commits adds a
-benefit: release tools can recognize `fix`, `feat` and breaking changes when preparing a
-changelog or suggesting a version. The team still reviews the result.
+This template requires a body and limits the subject and body lines to 72 characters. Its
+hooks check the format, while the team decides whether the message explains the change.
 
 ::: {.more}
-**Read more:** [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
-[Git trailers](https://git-scm.com/docs/git-interpret-trailers)
+**Read more:** [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 :::
 
 ## Breaking changes {#sec-breaking-changes}
 
-Imagine an app exposes a REST endpoint used by another program. Removing that endpoint may
-leave the app itself working, but the other program breaks when it upgrades. That is a
-**breaking change**: it changes a contract existing users depend on.
+A **breaking change** changes a contract that existing users or other programs rely on. For
+example, changing a saved file format without being able to read older files can prevent users
+from opening their work.
 
-Conventional Commits offers two ways to flag it. Put `!` before the colon in the subject:
+Mark a breaking change with `!` in the subject, or describe it in a `BREAKING CHANGE:` footer.
+The message should explain the impact and what users need to do.
 
-```{.default filename="Breaking change in the subject"}
-feat(api)!: remove v1 REST endpoints
+```{.default filename="Breaking change"}
+feat(storage)!: change the sketch file format
 
-Clients must use v2 before upgrading.
+The new format supports multiple pages. Existing files must be
+converted before they can be opened.
 ```
 
-Or add a `BREAKING CHANGE:` footer that describes the impact:
+The marker communicates the change; it does not change the application's version by itself.
+A release process may use it, but the team still needs to decide how to communicate and
+release the change.
 
-```{.default filename="Breaking change in a footer"}
-feat(api): remove v1 REST endpoints
+## Be deliberate with large files {#sec-large-media}
 
-Clients must use v2 before upgrading.
+Git keeps old versions of committed files, even after they are replaced or deleted. Large media
+can therefore make a repository expensive to clone over time.
 
-BREAKING CHANGE: The v1 REST endpoints no longer accept requests.
-```
+For media used only to illustrate documentation, consider hosting it separately and linking
+to it. Keep a copy you control, and remember that an external link can disappear.
 
-Both mark the commit as breaking; a footer also gives release tools an explicit description.
-Neither form changes the version by itself. A release pipeline must be configured to act on
-the marker, and a reviewer must decide whether the change is actually incompatible.
-
-Some projects add a `[ChangeLog]` marker to selected messages to identify changes for release
-notes. That is a separate project convention, not part of Conventional Commits. Use it when
-your chosen changelog tool understands it; users generally need to hear about the effect of a
-change, not every internal commit.
-
-## Hooks: feedback before a commit {#sec-git-hooks}
-
-A **hook** is a program Git runs at a particular point in a command. The template's hooks
-check the staged C++ and QML formatting and whitespace, then check the commit message. They
-also warn about staged files over 50 KB without blocking the commit. They report problems
-without changing your files. They cannot judge whether the explanation is useful or replace a
-build and tests.
-
-Git does not enable hooks from a cloned repository automatically. Once you have initialized
-your project from the template, enable these hooks in each clone:
-
-```sh
-git config --get core.hooksPath
-git config core.hooksPath .githooks
-```
-
-Check the first command's output before setting the path: the second command replaces any
-existing hook path for that clone. The checks need `clang-format` for C++
-and Qt's `qmlformat` for QML. If a check fails, fix the file or message and try again. The
-`format` target formats the working files; stage the intended result afterwards.
-
-When Git opens an editor for a new commit message, the `prepare-commit-msg` hook adds a
-commented guide to the expected format. Git removes those comments from the finished message.
-The hook does not add the guide to messages supplied with `-m`, or to merge, squash, and
-reused commit messages.
-
-Local hooks can be bypassed, so the template also checks commit messages in GitHub Actions.
-For a shared repository, require the `commits` status check and pull requests for `main` in
-[branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
-Keep build and test checks there too.
-
-::: {.more}
-**Template:** `.githooks/pre-commit`, `.githooks/prepare-commit-msg`,
-`.githooks/commit-msg`, `.githooks/check_commit_message.sh`,
-`.githooks/check_git_history.sh`, `.github/workflows/git-policy.yml`
-
-**Read more:** [Git hooks](https://git-scm.com/docs/githooks)
-:::
+When a large file belongs in the project and needs version history, consider
+[Git LFS](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-git-large-file-storage).
 
 ## Bringing work together {#sec-trunk-based-development}
 
-A **branch** is a movable name for a commit. When you start a feature branch, it shares the
-history of `main`. While you work, someone else may add a commit to `main`:
+The template favors **trunk-based development**: integrate small, reviewed changes into
+`main` frequently, and keep it ready to release. Short-lived branches give work a place for
+review without letting it drift apart for too long.
+
+A branch is a movable name for a commit. While you work on a branch, someone else may add
+commits to `main`:
 
 ```{mermaid}
 %%| fig-width: 6.5
@@ -182,8 +106,8 @@ flowchart LR
     B --> D((D)) --> E((E<br/>feature))
 ```
 
-Read the arrows as “followed by”. `C` is the new work on `main`; `D` and `E` are the feature
-commits. There are two common ways to combine them:
+Here, `C` is the new work on `main`; `D` and `E` are the feature commits. There are two
+common ways to bring the histories together:
 
 **Merge** joins both histories. A merge commit `M` has two parents, so the history records
 where the branches came together. The existing commits keep their identities.
@@ -205,53 +129,54 @@ flowchart LR
     A((A)) --> B((B)) --> C((C)) --> D((D′)) --> E((E′<br/>main))
 ```
 
-Rebase preserves the individual changes and their messages, not their original commit IDs.
-Resolve conflicts and test again: replaying a change onto a newer base can change its result.
-Rebase your own short-lived branch before it joins `main`; do not rewrite shared history that
-others already depend on.
-
-The template favors **trunk-based development**: the team integrates small, reviewed changes
-into `main` frequently and keeps it releasable. Short-lived branches make review possible
-without letting work drift apart for weeks. A practical sequence is:
-
-```sh
-git switch -c feat/pressure-strokes
-# make and test small commits
-git push -u origin feat/pressure-strokes
-# open a pull request; after main moves on:
-git fetch origin
-git rebase origin/main
-git push --force-with-lease
-```
-
-`--force-with-lease` updates your published branch after a rebase only if the remote still
-matches what you expect. Coordinate before rewriting a branch someone else uses. After review
-and passing checks, a rebase merge can put the individual commits on `main` in a straight
-line. A squash merge instead combines the branch changes into one new commit.
+Rebase keeps the individual changes and their messages, but creates new commit IDs. Resolve
+conflicts and test again: replaying a change onto a newer base can change its result. Coordinate
+before rewriting history that others use.
 
 ::: {.callout-tip}
-## Fix an earlier commit
-During review you may find a mistake in an earlier commit on your branch. The optional
-[git-revise](https://git-revise.readthedocs.io/en/latest/) tool folds a staged correction
-into that commit and updates the commits after it:
+## Revising a stack of commits
 
-```sh
-git add path/to/corrected-file
-git revise <commit>
-```
-
-This rewrites the affected commits, so use it on your own branch before integration and
-coordinate with anyone sharing that branch. Recheck the changes and tests afterwards. Git's
-built-in interactive rebase and fixup commits can do the same job without an extra tool.
+The optional [git-revise](https://git-revise.readthedocs.io/en/latest/) tool makes it easier
+to update an earlier commit in a stack of unmerged work. It folds a staged change into that
+commit and updates the commits that follow, saving you from rearranging the stack by hand.
 :::
-
-Other teams make different trade-offs. [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow)
-uses short-lived branches and pull requests. [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/)
-also has long-lived development and release branches, which can help with scheduled releases
-but need more coordination. Pick a workflow for the team's release needs.
 
 ::: {.more}
 **Read more:** [Trunk-Based Development](https://trunkbaseddevelopment.com/),
 [Git branching and merging](https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging),
 [Git rebase](https://git-scm.com/docs/git-rebase)
+:::
+
+## Hooks catch mistakes early {#sec-git-hooks}
+
+Git hooks run checks at points in your workflow, such as before a commit is created. They
+catch routine mistakes early and help a team keep consistent coding and commit practices
+without relying on everyone remembering every rule.
+
+The template's hooks check staged whitespace and C++ and QML formatting, then check the
+commit message. They report problems without changing your files. These checks complement
+builds, tests and review; they do not replace them.
+
+Git does not enable hooks from a cloned repository automatically. Once you have initialized
+your project from the template, enable these hooks in each clone:
+
+```sh
+git config --get core.hooksPath
+git config core.hooksPath .githooks
+```
+
+Check the first command's output before setting the path: the second command replaces any
+existing hook path for that clone. The formatting checks require `clang-format` for C++ and
+Qt's `qmlformat` for QML. If a check fails, fix the issue and try again.
+
+Hooks run locally and can be bypassed, so the template also checks commit messages in CI.
+Run the build and tests there too, so the shared branch has its own checks.
+
+::: {.more}
+**Template:** `.githooks/pre-commit`, `.githooks/prepare-commit-msg`,
+`.githooks/commit-msg`, `.githooks/check_commit_message.sh`,
+`.githooks/check_git_history.sh`, `.github/workflows/git-policy.yml`
+
+**Read more:** [Git hooks](https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks),
+[pre-commit](https://pre-commit.com/) and [Lefthook](https://github.com/evilmartians/lefthook)
 :::

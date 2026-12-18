@@ -104,15 +104,15 @@ The arrows show build dependencies, not the direction signals travel. For exampl
 Sketchbook depends on Canvas, but Canvas does not depend on Sketchbook. This lets Canvas
 change or be tested without pulling in the feature that uses it.
 
-Each target declares its dependencies in its build file. Canvas, for example, needs Qt Quick
-and the shared controls, but no other feature:
+Each target declares its dependencies in its build file. Sketchbook, for example, depends on
+Canvas and Notify:
 
-::: {.snippet source="src/Canvas/CMakeLists.txt"}
+::: {.snippet source="src/Sketchbook/CMakeLists.txt"}
 
 ```cmake
-target_link_libraries(app_canvas
-    PUBLIC Qt::Quick
-    PRIVATE app_controls
+target_link_libraries(app_sketchbook
+    PUBLIC app_canvas app_notify
+    PRIVATE glaze::glaze app_controls
 )
 ```
 
@@ -123,7 +123,7 @@ can use, but the build cannot decide whether a declared dependency belongs in th
 Keeping dependencies pointed in the right direction remains a design decision.
 
 ::: {.more}
-**Template:** `src/Canvas/CMakeLists.txt`, `src/Notify/CMakeLists.txt`
+**Template:** `src/Sketchbook/CMakeLists.txt`, `src/Canvas/CMakeLists.txt`
 :::
 
 ## Layers divide work {#sec-layers}

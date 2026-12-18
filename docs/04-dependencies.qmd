@@ -1,12 +1,13 @@
-# Dependencies without lock-in {#sec-dependencies}
+# External dependencies {#sec-dependencies}
 
-A dependency provider is a delivery choice. The code that consumes a library should stay the
-same when that choice changes.
+Applications rely on code they do not maintain themselves. A dependency can come from a
+package manager, a system installation or source, but the application still needs a clear
+way to use it.
 
-## `find_package()` is the boundary {#sec-find-package}
+## Finding and linking a package {#sec-find-package}
 
-Ask CMake for a package, then link its imported target. vcpkg, a system installation, or a
-locally built package can all provide the same target.
+CMake's `find_package()` locates a package and makes its CMake configuration available. The
+project can then link the target provided by that package:
 
 ::: {.snippet source="CMakeLists.txt"}
 
@@ -17,108 +18,58 @@ find_package(glaze CONFIG REQUIRED) # demo
 
 :::
 
-Finding a package makes its imported target available. Sketchbook links the imported
-`glaze::glaze` target privately into the sketchbook feature:
+Sketchbook links `glaze::glaze` in its feature target, as shown in @sec-direction. The target
+carries the settings needed to use the library, so the feature does not have to spell out its
+include paths and linker settings.
 
-::: {.snippet source="src/Sketchbook/CMakeLists.txt"}
+A different provider can supply the package without changing the feature's build file, provided
+it exposes a compatible CMake target. The following sections look at those providers and how
+this project keeps its dependencies consistent.
 
-```cmake
-target_link_libraries(app_sketchbook
-app_target_defaults(app_sketchbook)
-```
+## Choose where dependencies come from {#sec-dependency-families}
 
-:::
+Dependencies can reach a project in several ways. The right choice depends on who should
+manage versions, how often the dependency changes and whether the project needs to modify it.
 
-## Choose the provider for the job {#sec-dependency-families}
+A **package manager**, such as vcpkg or Conan, resolves and builds packages for the project.
+It is useful when several dependencies or platforms need a consistent setup. Sketchbook uses
+vcpkg for its C++ dependencies.
 
-::: {.content-visible when-format="html"}
+CMake's **`FetchContent`** brings source into the build. It can suit a small dependency that
+should be built alongside the project, but its source and build requirements become part of
+the application's build.
 
-::: {.panel-tabset}
+A project can also **vendor source**, for example as a submodule or copied files. That gives
+it direct control, but also makes updates, local patches and license notices its responsibility.
 
-### Package manager
+These choices describe how the dependency arrives. The consuming target still needs to know
+how to use it, whether through an imported target or a target built from source.
 
-Use vcpkg or Conan when a project has several dependencies or targets several platforms.
-They resolve versions and cache binaries. Sketchbook uses vcpkg for that repeatability.
-The tradeoff is an extra toolchain and an initial build or download. A cache pays off when
-many machines or CI jobs use the same dependency versions.
+## vcpkg in this project {#sec-vcpkg}
 
-### CMake-native source
+Sketchbook uses vcpkg to provide its C++ dependencies. They are listed in `vcpkg.json`, and
+the CMake toolchain makes them available when the project is configured.
 
-Use `FetchContent` for a small, tightly controlled dependency when building it as part of
-your project is acceptable. Pin the revision and expect its build to become part of yours.
-This keeps the setup in CMake, but a source download becomes part of configuration and each
-build needs the dependency's sources and build requirements.
-
-### Vendored source
-
-Use a submodule, subtree, or copied source when you maintain a patch or develop the library
-beside the app. You own updates and build time, but gain direct control.
-The repository also carries the maintenance burden: review upstream changes, keep patches
-current, and make sure the dependency's license remains available.
-
-:::
-:::
-
-::: {.content-visible unless-format="html"}
-
-### Package manager
-
-Use vcpkg or Conan when a project has several dependencies or targets several platforms.
-They resolve versions and cache binaries. Sketchbook uses vcpkg for that repeatability.
-The tradeoff is an extra toolchain and an initial build or download. A cache pays off when
-many machines or CI jobs use the same dependency versions.
-
-### CMake-native source
-
-Use `FetchContent` for a small, tightly controlled dependency when building it as part of
-your project is acceptable. Pin the revision and expect its build to become part of yours.
-This keeps the setup in CMake, but a source download becomes part of configuration and each
-build needs the dependency's sources and build requirements.
-
-### Vendored source
-
-Use a submodule, subtree, or copied source when you maintain a patch or develop the library
-beside the app. You own updates and build time, but gain direct control.
-The repository also carries the maintenance burden: review upstream changes, keep patches
-current, and make sure the dependency's license remains available.
-
-:::
-
-## Reproducibility is the payoff {#sec-reproducibility}
-
-A lock file, a manifest, and a pinned provider make a build explainable. They do not remove
-platform work, but they stop an update on one machine from silently changing everyone else's
-build.
-
-## A manifest records the dependency set {#sec-vcpkg}
-
-The template lists its libraries in `vcpkg.json` and pins vcpkg itself as a submodule. The
-vcpkg toolchain reads the manifest during CMake configuration. A triplet describes a target
-platform and build choices; a binary cache can reuse a dependency build rather than compiling
-it on every CI run. A pinned baseline controls versions, but the compiler, platform, flags,
-and dependency features also affect the resulting binary.
-
-CI uses an installed Qt for its normal build. To build Qt through vcpkg for a configured
-build directory, select it before running the workflow:
-
-```sh
-cmake --preset dev -DAPP_USE_VCPKG_QT=ON
-cmake --workflow --preset dev
-```
-
-The option is stored per build directory. Building Qt can take substantially longer than
-using an installed kit; the cache is especially useful for repeated release builds.
-
-::: {.callout-note collapse="true"}
-## Detail: Qt is a dependency too
-
-For everyday development, use the installed Qt kit selected by `Qt6_ROOT`. Building Qt
-through vcpkg gives a controlled, reproducible release environment, at the cost of a much
-slower first configure. Both routes end at the same `find_package(Qt6 ...)` boundary.
-:::
+Qt can come from an installed kit or be built through vcpkg. Either way, the application uses
+Qt through its CMake targets. A vcpkg binary cache can reuse compatible dependency builds,
+avoiding unnecessary rebuilds.
 
 ::: {.more}
-**Template:** `vcpkg.json`, `external/vcpkg/`, and `CMakeLists.txt`
+**Template:** `vcpkg.json` and `external/vcpkg/`
 
 **Read more:** [vcpkg manifest mode](https://learn.microsoft.com/en-us/vcpkg/concepts/manifest-mode).
 :::
+
+## Know what you ship {#sec-reproducibility}
+
+An application should not depend on libraries or resources happening to be installed on the
+user's machine. Know where each dependency comes from and include what the application needs
+in the release.
+
+That includes more than libraries: fonts, icons, plugins and QML modules are dependencies too.
+Sketchbook includes its font and icons as resources and packages the Qt runtime files it needs.
+
+Some dependencies belong to the platform and remain on the system, such as operating-system
+libraries. What must be shipped depends on the target platform. Test the package on a clean
+supported system to find anything the development machine supplied by accident. @sec-deploy
+covers packaging in more detail.

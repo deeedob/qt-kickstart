@@ -1,156 +1,120 @@
-# A repeatable path to green {#sec-build}
+# The CMake build {#sec-build}
 
-A build should answer one question the same way on every machine: does this change work?
-Targets describe the architecture; presets make the answer repeatable.
+CMake describes how the application is built. Targets bring together code and its dependencies;
+presets give common configurations and workflows a name.
 
-## Targets carry their own needs {#sec-targets}
+## How CMake builds the project {#sec-cmake-build}
 
-A target owns its sources, compile settings, and dependencies. `PUBLIC` means a consumer
-needs the dependency to use your headers. `PRIVATE` means only the implementation needs it.
-That small rule keeps build dependencies honest.
+CMake reads the project's `CMakeLists.txt` files and prepares a build for the chosen platform
+and toolchain. It generates instructions for a build tool, such as Ninja, which compiles and
+links the application. Tests and packaging can follow the build.
+
+```{mermaid}
+flowchart LR
+    C[Configure<br/>CMake reads the project<br/>and finds dependencies] -->
+    G[Generate<br/>CMake writes build instructions] -->
+    B[Build<br/>Ninja or another build tool<br/>compiles and links] -->
+    T[Test<br/>CTest runs the tests]
+```
+
+A **preset** gives a name to the choices for one of these steps. A **workflow** brings steps
+together: Sketchbook's `dev` workflow configures, builds and tests with one command.
+
+| Preset | What it describes |
+|---|---|
+| Configure | Build directory, generator and configuration |
+| Build | Which configured build to use |
+| Test | How to run the tests |
+| Package | How to create a package |
+| Workflow | A sequence of preset steps |
+
+Sketchbook keeps the top-level project setup in `CMakeLists.txt` and each feature's target
+in its own folder. The targets connect the build to the application structure described in
+@sec-direction.
+
+::: {.more}
+**Template:** `CMakePresets.json`
+
+**Read more:** [CMake presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html).
+:::
+
+## Public and private dependencies {#sec-targets}
+
+A target's dependencies can be private to its implementation or needed by its consumers too.
+CMake expresses that distinction with `PRIVATE` and `PUBLIC`.
+
+Canvas, which Sketchbook depends on in @sec-direction, declares both:
 
 ::: {.snippet source="src/Canvas/CMakeLists.txt"}
 
 ```cmake
 target_link_libraries(app_canvas
-    PRIVATE app_controls\n)
+    PUBLIC Qt::Quick
+    PRIVATE app_controls
+)
 ```
 
 :::
 
-Here, `app_canvas` exposes `Qt::Quick` because its headers use its types. Consumers inherit
-those dependencies; they do not need to repeat them. The controls module stays private
-because it supplies the feature's QML implementation.
+Canvas exposes Qt Quick because its C++ headers use Qt Quick types. A target that links Canvas
+inherits that public dependency. The shared controls are private because they serve Canvas's
+QML implementation.
 
-## Presets name working configurations {#sec-presets}
+## Static and shared libraries {#sec-linking}
 
-A preset captures a configuration once. A workflow chains configure, build, and test. Use the
-same names locally and in CI, so a green result means the same thing everywhere.
+When an application links a static library, the linker includes the code it needs in the
+result. A shared library remains a separate file that must be available when the application
+runs. This choice affects deployment and can affect license obligations.
 
-| Preset | What it records |
-|---|---|
-| Configure | generator, build directory, and cache values |
-| Build | which configured build to compile |
-| Test | test options and environment |
-| Package | how to package the installed files |
-| Workflow | a sequence of those steps |
-
-The `dev` workflow configures, builds, and tests. `release` adds packaging; `asan` runs the
-tests with sanitizers. Each step can also be run separately when you are iterating.
-
-::: {.callout-note collapse="true"}
-## The dev workflow
-
-The workflow names the configure, build, and test presets it runs, in order:
-
-::: {.snippet source="CMakePresets.json"}
-
-```json
-    {\n      "name": "dev",\n      "displayName": "Debug build and all tests",
-        { "type": "test", "name": "dev" }\n      ]\n    }
-```
-
-:::
-
-:::
-
-::: {.callout-note collapse="true"}
-## The dev configure preset
-
-The configure preset inherits the shared `base` settings and chooses a Debug build:
-
-::: {.snippet source="CMakePresets.json"}
-
-```json
-    { "name": "dev", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } }
-    { "name": "dev", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } }
-```
-
-:::
-
-The source links lead to the complete file, including the base, build and test presets and
-the sanitizer and release workflows.
-:::
-
-```sh
-cmake --workflow --preset dev
-cmake --workflow --preset asan
-cmake --workflow --preset release
-```
-
-Put machine-specific Qt locations in the environment. The preset reads `Qt6_ROOT`, which can
-point to the installed Qt kit. Keep project choices in presets so CI and the team share them.
-
-## Static and dynamic libraries {#sec-linking}
-
-A static library becomes part of the linked executable. A dynamic library stays separate and
-must be available when the application runs. Static linking makes the application independent
-of that particular library file, while dynamic linking lets a library be replaced separately.
-The choice affects deployment and license obligations. Sketchbook uses dynamic Qt libraries,
-so its release package must include the required Qt libraries and plugins.
+Sketchbook builds its QML modules as static libraries and normally uses shared Qt libraries.
+Its release package therefore needs the required Qt libraries and plugins as well as the
+application.
 
 ## Qt's CMake commands {#sec-qt-cmake}
 
-Qt adds CMake commands for the parts of an application that need Qt's build tools. This
-**adapted example** brings the main commands together in one file; Sketchbook splits them
-between its top-level build and the application and feature folders:
+Qt extends CMake with commands that handle the Qt-specific parts of the build. They connect
+Qt's tools to the targets and provide the information needed to build and use QML modules.
+
+Sketchbook creates its application target with `qt_add_executable()`:
+
+::: {.snippet source="src/App/CMakeLists.txt"}
 
 ```cmake
-cmake_minimum_required(VERSION 3.31)
-project(Sketchbook VERSION 0.1.0 LANGUAGES CXX)
-
-find_package(Qt6 6.12 REQUIRED COMPONENTS Quick)
-qt_standard_project_setup(REQUIRES 6.12
-    I18N_SOURCE_LANGUAGE en
-    I18N_TRANSLATED_LANGUAGES de es
-)
-
-qt_add_executable(app main.cpp)
-qt_add_qml_module(app
-    URI App
-    QML_FILES Main.qml
-    SOURCES AppController.cpp AppController.hpp
-)
-target_link_libraries(app PRIVATE Qt::Quick)
+qt_add_executable(app MACOSX_BUNDLE WIN32 main.cpp)
+qt_add_executable(app MACOSX_BUNDLE WIN32 main.cpp)
 ```
 
-- `find_package()` locates Qt and the requested modules. Linking `Qt::Quick` gives the target
-  the usage requirements for Qt Quick.
-- `qt_standard_project_setup()` enables Qt's usual defaults, including automatic `moc` and
-  `uic` processing for targets created afterwards if those settings are not already defined.
-  `REQUIRES 6.12` rejects older Qt versions
-  and opts in to Qt CMake policies through 6.12, so newer Qt releases do not silently change
-  those policy choices. The language options describe the translation languages.
-- `qt_add_executable()` creates an application target with Qt's platform-specific handling.
-  `qt_add_qml_module()` then groups a module's URI, QML files, and C++ types and generates
-  resources and tooling information. See @sec-qml-modules for how that module reaches a view.
-
-In the template, `qt_standard_project_setup()` is in the top-level `CMakeLists.txt`,
-`qt_add_executable()` is in `src/App/CMakeLists.txt`, and each feature has its own QML
-module. The static modules and their plugins are linked into the application.
-
-::: {.more}
-**Template:** `CMakeLists.txt`, `src/App/CMakeLists.txt`, `src/Canvas/CMakeLists.txt`
-
-**Read more:** [Qt standard project setup](https://doc.qt.io/qt-6/qt-standard-project-setup.html),
-[Qt executable targets](https://doc.qt.io/qt-6/qt-add-executable.html), and
-[QML modules with CMake](https://doc.qt.io/qt-6/qt-add-qml-module.html).
 :::
 
-## One quality gate {#sec-build-checks}
+Each feature has a QML module. Canvas declares its module name, QML files and C++ sources
+together with `qt_add_qml_module()`:
 
-Run tests during development and all checks before review:
+::: {.snippet source="src/Canvas/CMakeLists.txt"}
 
-```sh
-cmake --workflow --preset dev
-cmake --build --preset dev --target check
+```cmake
+qt_add_qml_module(app_canvas
+    URI App.Canvas
+    STATIC
+    QML_FILES
+        CanvasPage.qml
+        CanvasSettings.qml
+    SOURCES
+        CanvasStore.cpp CanvasStore.hpp
+        CanvasTypes.hpp
+        StrokeItem.cpp StrokeItem.hpp
+)
 ```
 
-The first command compiles and tests. The second runs formatting, static checks, QML checks,
-and license validation. CI repeats them on supported platforms.
+:::
+
+Qt uses this declaration to prepare the module and its tooling information. The application
+links the static modules and their plugins so their QML types are available. @sec-qml-modules
+explains how a module reaches a view. The next chapter covers how CMake finds Qt and other
+external dependencies.
 
 ::: {.more}
-**Template:** `CMakePresets.json` and `.github/workflows/ci.yml`
+**Template:** `src/App/CMakeLists.txt`, `src/Canvas/CMakeLists.txt`
 
-**Read more:** [CMake presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html).
+**Read more:** [Qt executable targets](https://doc.qt.io/qt-6/qt-add-executable.html) and
+[QML modules with CMake](https://doc.qt.io/qt-6/qt-add-qml-module.html).
 :::
