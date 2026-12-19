@@ -107,6 +107,14 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     app_configure_appimage(app)
     set(_extra_deploy_args INCLUDE_PLUGINS qwayland qsvg)
+elseif(APPLE)
+    # macdeployqt ships the SVG image plugin only when it recognizes QtSvg among the app's
+    # libraries, and it does not recognize vcpkg's libQt6Svg.6.12.0.dylib: every icon would
+    # be blank. Install the plugin and let macdeployqt fix its library references.
+    set(_imageformats "${PROJECT_NAME}.app/Contents/PlugIns/imageformats")
+    install(FILES "$<TARGET_FILE:Qt6::QSvgPlugin>" DESTINATION "${_imageformats}")
+    set(_extra_deploy_args DEPLOY_TOOL_OPTIONS -no-strip
+        "-executable=${_imageformats}/$<TARGET_FILE_NAME:Qt6::QSvgPlugin>")
 endif()
 qt_generate_deploy_qml_app_script(
     TARGET app
@@ -114,6 +122,5 @@ qt_generate_deploy_qml_app_script(
     NO_UNSUPPORTED_PLATFORM_ERROR
     NO_TRANSLATIONS
     ${_extra_deploy_args}
-    DEPLOY_TOOL_OPTIONS $<$<PLATFORM_ID:Darwin>:-no-strip>
 )
 install(SCRIPT "${_deploy_script}")
