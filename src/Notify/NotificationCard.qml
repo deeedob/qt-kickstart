@@ -57,8 +57,7 @@ FocusScope {
         width: root.width
         height: implicitHeight
         radius: Theme.radius
-        color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, hoverHandler.hovered
-                       ? 0.98 : 0.90)
+        color: hoverHandler.hovered ? Theme.hover : Theme.surface
         border.width: 1
         border.color: Theme.border
 
@@ -74,116 +73,107 @@ FocusScope {
             anchors.margins: Theme.spacing * 0.75
             spacing: Theme.spacing * 0.5
 
-            Rectangle {
+            RowLayout {
+                id: header
                 objectName: "notificationHeader"
                 Layout.fillWidth: true
-                implicitHeight: header.implicitHeight + Theme.spacing
-                radius: Theme.radius / 2
-                color: Theme.window
+                spacing: Theme.spacing * 0.75
 
-                RowLayout {
-                    id: header
-                    anchors.fill: parent
-                    anchors.margins: Theme.spacing / 2
-                    spacing: Theme.spacing * 0.75
+                Rectangle {
+                    id: badge
+                    objectName: "severityBadge"
 
-                    Rectangle {
-                        id: badge
-                        objectName: "severityBadge"
+                    readonly property int severity: root.notification ? root.notification.severity :
+                                                                        Notify.Severity.Information
+                    readonly property color severityColor: badge.severity
+                                                           === Notify.Severity.Success
+                                                           ? Theme.success : badge.severity
+                                                             === Notify.Severity.Warning
+                                                             ? Theme.warning : badge.severity
+                                                               === Notify.Severity.Error
+                                                               ? Theme.error : Theme.information
 
-                        readonly property int severity: root.notification
-                                                        ? root.notification.severity :
-                                                          Notify.Severity.Information
-                        readonly property color severityColor: badge.severity
-                                                               === Notify.Severity.Success
-                                                               ? Theme.success : badge.severity
-                                                                 === Notify.Severity.Warning
-                                                                 ? Theme.warning : badge.severity
-                                                                   === Notify.Severity.Error
-                                                                   ? Theme.error : Theme.information
-
-                        implicitWidth: 22
-                        implicitHeight: 22
-                        radius: width / 2
-                        color: Qt.rgba(badge.severityColor.r, badge.severityColor.g,
-                                       badge.severityColor.b, 0.18)
-
-                        Label {
-                            anchors.centerIn: parent
-                            text: root.notification ? root.notification.severitySymbol : "i"
-                            Accessible.name: badge.severity === Notify.Severity.Success ? qsTr(
-                                                                                              "Success") :
-                                                                                          badge.severity
-                                                                                          === Notify.Severity.Warning
-                                                                                          ? qsTr("Warning") :
-                                                                                            badge.severity
-                                                                                            === Notify.Severity.Error
-                                                                                            ? qsTr("Error") :
-                                                                                              qsTr("Information")
-                            color: badge.severityColor
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Bold
-                        }
-                    }
+                    implicitWidth: 22
+                    implicitHeight: 22
+                    radius: width / 2
+                    color: Qt.rgba(badge.severityColor.r, badge.severityColor.g,
+                                   badge.severityColor.b, 0.18)
 
                     Label {
-                        objectName: "notificationTitle"
-                        Layout.fillWidth: true
-                        text: root.notification ? (root.notification.title
-                                                   || root.notification.message) : ""
-                        color: Theme.text
+                        anchors.centerIn: parent
+                        text: root.notification ? root.notification.severitySymbol : "i"
+                        Accessible.name: badge.severity === Notify.Severity.Success ? qsTr(
+                                                                                          "Success") :
+                                                                                      badge.severity
+                                                                                      === Notify.Severity.Warning
+                                                                                      ? qsTr("Warning") :
+                                                                                        badge.severity
+                                                                                        === Notify.Severity.Error
+                                                                                        ? qsTr("Error") :
+                                                                                          qsTr("Information")
+                        color: badge.severityColor
                         font.family: Theme.fontFamily
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
+                        font.pixelSize: 13
+                        font.weight: Font.Bold
                     }
+                }
 
-                    Item {
-                        Layout.preferredWidth: 28
-                        Layout.preferredHeight: 28
+                Label {
+                    objectName: "notificationTitle"
+                    Layout.fillWidth: true
+                    text: root.notification ? (root.notification.title
+                                               || root.notification.message) : ""
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
 
-                        Canvas {
-                            id: timerRing
-                            anchors.fill: parent
-                            onPaint: {
-                                const ctx = getContext("2d");
-                                ctx.clearRect(0, 0, width, height);
-                                const remaining = root.notification
-                                      ? root.notification.timeRemaining() : -1;
-                                if (remaining < 0)
-                                    return;
-                                ctx.strokeStyle = root.severityColor;
-                                ctx.lineWidth = 2;
-                                ctx.beginPath();
-                                ctx.arc(width / 2, height / 2, width / 2 - 2, -Math.PI / 2,
-                                        -Math.PI / 2 + Math.PI * 2 * remaining, false);
-                                ctx.stroke();
-                            }
-                            Timer {
-                                interval: 50
-                                repeat: true
-                                running: root.presented && root.notification !== null
-                                         && root.notification.presentation
-                                         === Notify.Presentation.Passive
-                                         && root.notification.timeRemaining() >= 0
-                                onTriggered: timerRing.requestPaint()
-                            }
+                Item {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+
+                    Canvas {
+                        id: timerRing
+                        anchors.fill: parent
+                        onPaint: {
+                            const ctx = getContext("2d");
+                            ctx.clearRect(0, 0, width, height);
+                            const remaining = root.notification ? root.notification.timeRemaining() :
+                                                                  -1;
+                            if (remaining < 0)
+                                return;
+                            ctx.strokeStyle = root.severityColor;
+                            ctx.lineWidth = 2;
+                            ctx.beginPath();
+                            ctx.arc(width / 2, height / 2, width / 2 - 2, -Math.PI / 2, -Math.PI / 2
+                                    + Math.PI * 2 * remaining, false);
+                            ctx.stroke();
                         }
-                        Button {
-                            objectName: "dismissNotification"
-                            anchors.fill: parent
-                            padding: 0
-                            horizontalPadding: 0
-                            verticalPadding: 0
-                            flat: true
-                            text: "×"
-                            Accessible.name: qsTr("Dismiss notification")
-                            onClicked: {
-                                if (root.notification)
-                                    root.notification.dismiss();
-                            }
+                        Timer {
+                            interval: 50
+                            repeat: true
+                            running: root.presented && root.notification !== null
+                                     && root.notification.presentation
+                                     === Notify.Presentation.Passive
+                                     && root.notification.timeRemaining() >= 0
+                            onTriggered: timerRing.requestPaint()
+                        }
+                    }
+                    Button {
+                        objectName: "dismissNotification"
+                        anchors.fill: parent
+                        padding: 0
+                        horizontalPadding: 0
+                        verticalPadding: 0
+                        flat: true
+                        text: "×"
+                        Accessible.name: qsTr("Dismiss notification")
+                        onClicked: {
+                            if (root.notification)
+                                root.notification.dismiss();
                         }
                     }
                 }
