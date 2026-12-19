@@ -19,6 +19,10 @@ ApplicationWindow {
     height: 680
     visible: true
     title: Application.displayName
+    // On phones the window reaches under the status and navigation bars, so the header's color
+    // continues behind the status bar. ApplicationWindow keeps its content clear of them.
+    flags: Qt.platform.os === "android" || Qt.platform.os === "ios" ? Qt.Window | Qt.ExpandedClientAreaHint :
+                                                                      Qt.Window
 
     // demo:begin
     onClosing: function (close) {
@@ -32,6 +36,13 @@ ApplicationWindow {
         value: AppController.darkTheme
     }
 
+    // The system draws its bars, and on Android their icons, to match.
+    Binding {
+        target: Application.styleHints
+        property: "colorScheme"
+        value: AppController.darkTheme ? Qt.ColorScheme.Dark : Qt.ColorScheme.Light
+    }
+
     LoggingCategory {
         id: navigationLog
         name: "app.navigation"
@@ -41,6 +52,11 @@ ApplicationWindow {
         id: appBar
 
         readonly property bool compact: window.width < Theme.compactWidth
+
+        // The header is not padded for the system bars by itself; its background still fills them.
+        topPadding: SafeArea.margins.top
+        leftPadding: SafeArea.margins.left
+        rightPadding: SafeArea.margins.right
 
         RowLayout {
             anchors.fill: parent
