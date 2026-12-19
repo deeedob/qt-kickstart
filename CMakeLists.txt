@@ -5,7 +5,7 @@ option(APP_USE_VCPKG_QT "Build Qt with vcpkg instead of using an installed Qt" O
 include(cmake/Qt.cmake)
 
 project(Sketchbook
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "A sketchbook that recognizes shapes: a Qt Kickstart template"
     LANGUAGES CXX
 )
