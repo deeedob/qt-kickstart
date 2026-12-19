@@ -6,10 +6,11 @@ qt_add_qml_module(app_canvas
     QML_FILES
         CanvasPage.qml
         CanvasSettings.qml
-        PenSizePicker.qml
+        PenPicker.qml
     SOURCES
         CanvasStore.cpp CanvasStore.hpp
         CanvasTypes.hpp
+        StrokeGeometry.cpp StrokeGeometry.hpp
         StrokeItem.cpp StrokeItem.hpp
 )
 target_include_directories(app_canvas

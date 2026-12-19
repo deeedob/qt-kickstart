@@ -11,6 +11,7 @@
 #include <QtTest/QTest>
 
 #include <memory>
+#include <optional>
 
 using namespace Qt::StringLiterals;
 using App::Canvas::CanvasStore;
@@ -27,6 +28,7 @@ private:
         QQuickView view;
         QQuickItem *root = nullptr;
         QQuickItem *viewport = nullptr;
+        QQuickItem *paper = nullptr;
 
         [[nodiscard]] double zoom() const { return root->property("zoom").toDouble(); }
         [[nodiscard]] QPointF scroll() const
@@ -37,9 +39,20 @@ private:
         // The paper coordinate under a point of the viewport.
         [[nodiscard]] QPointF paperAt(QPointF position) const
         {
-            return (scroll() + position) / zoom();
+            return viewport->mapToItem(paper, position);
         }
     };
+
+    static qsizetype descendants(QQuickItem *item)
+    {
+        qsizetype count = 0;
+        QList<QQuickItem *> pending = item->childItems();
+        while (!pending.isEmpty()) {
+            ++count;
+            pending.append(pending.takeLast()->childItems());
+        }
+        return count;
+    }
 
     std::unique_ptr<QPointingDevice> m_touchpad{
         QTest::createTouchDevice(QInputDevice::DeviceType::TouchPad)
@@ -61,7 +74,8 @@ private:
         for (auto *item : page.root->findChildren<QQuickItem *>())
             if (item->inherits("QQuickFlickable"))
                 page.viewport = item;
-        return page.viewport != nullptr;
+        page.paper = page.root->findChild<QQuickItem *>(u"paper"_s);
+        return page.viewport != nullptr && page.paper != nullptr;
     }
 
     void gesture(Page &page, Qt::NativeGestureType type, QPointF inViewport, double value = 0)
@@ -87,7 +101,6 @@ private:
                 qPrintable(u"step %1 scrolled off the paper to (%2, %3)"_s.arg(step)
                         .arg(scroll.x())
                         .arg(scroll.y())));
-            // Flickable snaps its position to whole pixels, so allow less than one screen pixel.
             const double moved = QLineF(before, page.paperAt(at)).length() * page.zoom();
             QVERIFY2(!anchored || moved < 1.0,
                 qPrintable(u"step %1 moved the paper under the fingers by %2 pixels"_s.arg(step)
@@ -157,6 +170,50 @@ private Q_SLOTS:
         page.view.resize(1000, 800);
         QTRY_COMPARE(page.root->width(), 1000.0);
         QTRY_COMPARE(page.zoom(), page.root->property("fitZoom").toDouble());
+    }
+
+    void paperIsCenteredWhenItFits()
+    {
+        Page page;
+        QVERIFY(load(page));
+        QTRY_COMPARE(page.zoom(), page.root->property("fitZoom").toDouble());
+
+        const auto center = page.paper->mapToItem(page.viewport,
+            QPointF(page.paper->width() / 2, page.paper->height() / 2));
+
+        QCOMPARE_LT(std::abs(center.x() - (page.viewport->width() / 2)), 1.0);
+        QCOMPARE_LT(std::abs(center.y() - (page.viewport->height() / 2)), 1.0);
+    }
+
+    // A dense pattern used to be thousands of items, which made opening and zooming slow.
+    void thePatternIsNotAnItemPerDot()
+    {
+        Page page;
+        QVERIFY(load(page));
+        const auto before = descendants(page.paper);
+
+        page.store.setPattern(8, 2);
+        page.store.setBackground(App::Canvas::Background::Dots);
+        QCoreApplication::processEvents();
+
+        QCOMPARE_LE(descendants(page.paper), before);
+    }
+
+    void strokesUseThePenStyle()
+    {
+        Page page;
+        QVERIFY(load(page));
+        QVERIFY(page.root->setProperty("penStyle",
+            QVariant::fromValue(App::Canvas::StrokeStyle::Ink)));
+        const auto start = page.paper->mapToScene({ 300, 300 }).toPoint();
+
+        QTest::mousePress(&page.view, Qt::LeftButton, Qt::NoModifier, start);
+        for (int step = 1; step <= 5; ++step)
+            QTest::mouseMove(&page.view, start + QPoint(step * 10, step * 5));
+        QTest::mouseRelease(&page.view, Qt::LeftButton, Qt::NoModifier, start + QPoint(50, 25));
+
+        QCOMPARE(page.store.strokeCount(), 1);
+        QCOMPARE(page.store.sketch().strokes.front()->style, App::Canvas::StrokeStyle::Ink);
     }
 
     void zoomControlStaysDiscoverable()
@@ -272,12 +329,23 @@ private Q_SLOTS:
 
         QPoint first = page.viewport->mapToScene({ 300, 250 }).toPoint();
         QPoint second = page.viewport->mapToScene({ 340, 250 }).toPoint();
+        const QPointF centroid(320, 250);
         QTest::touchEvent(&page.view, touchscreen.get()).press(0, first);
         QTest::touchEvent(&page.view, touchscreen.get()).stationary(0).press(1, second);
+        std::optional<QPointF> anchor;
         for (int step = 0; step < 15; ++step) {
             first -= QPoint(8, 0);
             second += QPoint(8, 0);
             QTest::touchEvent(&page.view, touchscreen.get()).move(0, first).move(1, second);
+            // Once zooming starts, the paper between the fingers must stay between them.
+            if (!anchor && page.zoom() > 1.0)
+                anchor = page.paperAt(centroid);
+            if (anchor) {
+                const double moved = QLineF(*anchor, page.paperAt(centroid)).length() * page.zoom();
+                QVERIFY2(moved < 2.0,
+                    qPrintable(u"step %1 moved the paper under the fingers by %2 pixels"_s.arg(step)
+                            .arg(moved)));
+            }
         }
         QTest::touchEvent(&page.view, touchscreen.get()).release(0, first).release(1, second);
 
@@ -285,11 +353,11 @@ private Q_SLOTS:
         QCOMPARE(page.store.strokeCount(), 0);
     }
 
-    void penSizePickerOffersTheWidthsTheStoreKeeps()
+    void penPickerOffersTheWidthsTheStoreKeeps()
     {
         Page page;
         QVERIFY(load(page));
-        auto *picker = page.root->findChild<QQuickItem *>(u"penSizeButton"_s);
+        auto *picker = page.root->findChild<QQuickItem *>(u"penButton"_s);
         QVERIFY(picker);
 
         QCOMPARE(picker->property("minimum").toDouble(), CanvasStore::minimumPenWidth());

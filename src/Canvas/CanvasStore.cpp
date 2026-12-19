@@ -120,14 +120,16 @@ int CanvasStore::thickness() const
     return sketch().page.thickness;
 }
 
-void CanvasStore::addStroke(const QList<QPointF> &points, const QColor &color, double width)
+void CanvasStore::addStroke(const QList<QPointF> &points, const QColor &color, double width,
+    StrokeStyle style)
 {
-    if (points.isEmpty())
+    if (points.isEmpty() || style < StrokeStyle::Pen || style > StrokeStyle::Calligraphy)
         return;
     auto stroke = std::make_shared<const Stroke>(Stroke{
         .points = { points.cbegin(), points.cend() },
         .color = color.name().toStdString(),
         .width = std::clamp(width, minimumPenWidth(), maximumPenWidth()),
+        .style = style,
     });
     dispatch(reduce(sketch(), Actions::AddStroke{ stroke }));
 }

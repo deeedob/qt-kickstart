@@ -10,6 +10,7 @@ using namespace Qt::StringLiterals;
 using App::Canvas::Background;
 using App::Canvas::CanvasStore;
 using App::Canvas::Stroke;
+using App::Canvas::StrokeStyle;
 
 namespace {
 
@@ -50,6 +51,26 @@ private Q_SLOTS:
         QCOMPARE(store.sketch().strokes.front()->points.back(), QPointF(3, 4));
         QVERIFY(store.canUndo());
         QCOMPARE(edited.count(), 1);
+    }
+
+    void addStrokeRecordsTheStyle()
+    {
+        CanvasStore store;
+
+        store.addStroke(zigzag(), Qt::black, 6.0, StrokeStyle::Calligraphy);
+
+        QCOMPARE(store.sketch().strokes.front()->style, StrokeStyle::Calligraphy);
+    }
+
+    // QML passes enums as numbers, so any number can arrive.
+    void addStrokeIgnoresAnUnknownStyle()
+    {
+        CanvasStore store;
+
+        store.addStroke(zigzag(), Qt::black, 6.0, static_cast<StrokeStyle>(7));
+
+        QVERIFY(store.isEmpty());
+        QVERIFY(!store.canUndo());
     }
 
     void undoAndRedoWalkTheHistory()

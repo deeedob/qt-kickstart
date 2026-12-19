@@ -15,6 +15,7 @@ Page {
     readonly property list<color> inks: ["#1c1c22", "#e5484d", "#30a46c", "#0090ff"]
     property color penColor: inks[0]
     property real penWidth: 4.0
+    property int penStyle: Canvas.StrokeStyle.Pen
     property real manualZoom: 0.0
     readonly property real zoom: manualZoom > 0 ? manualZoom : fitZoom
     property bool zoomActive: false
@@ -28,13 +29,13 @@ Page {
         viewport.contentY = Math.max(0, Math.min(y, viewport.contentHeight - viewport.height));
     }
 
-    // Keeps the paper point under `position`, in viewport coordinates, where it is.
+    // Keeps the paper point under `position`, in viewport coordinates, where it is. The point is
+    // taken before zooming: a new content size can already move the view to keep it in bounds.
     function zoomBy(factor: real, position: point): void {
         const next = Math.min(Math.max(root.zoom * factor, root.minimumZoom), 4);
-        const ratio = next / root.zoom;
+        const anchor = viewport.mapToItem(paper, position);
         root.manualZoom = next;
-        root.scrollTo((viewport.contentX + position.x) * ratio - position.x, (viewport.contentY
-                                                                              + position.y) * ratio
+        root.scrollTo(paper.x + anchor.x * next - position.x, paper.y + anchor.y * next
                       - position.y);
     }
 
@@ -94,14 +95,16 @@ Page {
                     }
                 }
 
-                PenSizePicker {
+                PenPicker {
                     Layout.leftMargin: Theme.spacing / 2
                     penWidth: root.penWidth
                     penColor: root.penColor
                     paperColor: paper.color
                     minimum: root.store.minimumPenWidth
                     maximum: root.store.maximumPenWidth
-                    onPicked: width => root.penWidth = width
+                    penStyle: root.penStyle
+                    onWidthPicked: width => root.penWidth = width
+                    onStylePicked: style => root.penStyle = style
                 }
 
                 Item {
@@ -151,9 +154,11 @@ Page {
         anchors.fill: parent
         anchors.margins: Theme.spacing
         clip: true
-        contentWidth: paper.width * root.zoom
-        contentHeight: paper.height * root.zoom
+        // Never smaller than the view, so a paper that fits sits in its middle.
+        contentWidth: Math.max(width, paper.width * root.zoom)
+        contentHeight: Math.max(height, paper.height * root.zoom)
         boundsBehavior: Flickable.StopAtBounds
+        maximumFlickVelocity: Theme.flickMaximumVelocity
         ScrollBar.horizontal: ScrollBar {}
         ScrollBar.vertical: ScrollBar {}
 
@@ -161,69 +166,26 @@ Page {
             id: paper
 
             objectName: "paper"
+            x: (viewport.contentWidth - width * root.zoom) / 2
+            y: (viewport.contentHeight - height * root.zoom) / 2
             width: root.store.pageWidth
             height: root.store.pageHeight
             scale: root.zoom
             transformOrigin: Item.TopLeft
             color: "#fdfdfb" // paper stays light in dark mode, so saved ink colors keep working
             border.color: Theme.border
+            border.width: 1 / root.zoom
             // StrokeItem keeps the pointer while drawing, even past the edge: hide what is off the paper.
             clip: true
-
-            Item {
-                id: dots
-
-                anchors.fill: parent
-                visible: root.store.background === Canvas.Background.Dots
-
-                readonly property int columns: Math.ceil(paper.width / root.store.spacing)
-                readonly property int rows: Math.ceil(paper.height / root.store.spacing)
-
-                Repeater {
-                    model: dots.visible ? dots.columns * dots.rows : 0
-
-                    delegate: Rectangle {
-                        required property int index
-
-                        x: (index % dots.columns) * root.store.spacing
-                        y: Math.floor(index / dots.columns) * root.store.spacing
-                        width: root.store.thickness
-                        height: root.store.thickness
-                        radius: width / 2
-                        color: "#d5d5dc"
-                    }
-                }
-            }
-
-            Item {
-                anchors.fill: parent
-                visible: root.store.background === Canvas.Background.Ruled
-
-                Repeater {
-                    model: root.store.background === Canvas.Background.Ruled ? Math.ceil(
-                                                                                   paper.height
-                                                                                   / root.store.spacing) :
-                                                                               0
-
-                    delegate: Rectangle {
-                        required property int index
-
-                        x: 0
-                        y: index * root.store.spacing
-                        width: paper.width
-                        height: root.store.thickness
-                        color: "#d5d5dc"
-                    }
-                }
-            }
 
             StrokeItem {
                 anchors.fill: parent
                 store: root.store
                 penColor: root.penColor
                 penWidth: root.penWidth
+                penStyle: root.penStyle
                 onStrokeFinished: points => root.store.addStroke(points, root.penColor,
-                                                                 root.penWidth)
+                                                                 root.penWidth, root.penStyle)
             }
         }
     }

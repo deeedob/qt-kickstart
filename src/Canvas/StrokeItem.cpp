@@ -1,87 +1,67 @@
 #include "StrokeItem.hpp"
 
+#include "StrokeGeometry.hpp"
+
 #include <QtCore/QLineF>
+#include <QtCore/QRectF>
 #include <QtGui/QEventPoint>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QTouchEvent>
-#include <QtQuick/QSGFlatColorMaterial>
-#include <QtQuick/QSGGeometryNode>
+#include <QtQuick/QSGNode>
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <ranges>
-#include <span>
 
 namespace App::Canvas {
 
 namespace {
 
-    constexpr double MiterLimit = 2.0;
     constexpr double MinPointDistance = 1.5;
 
-    QPointF unit(QPointF vector)
+    // Each dot or line starts at a multiple of the spacing; one node draws them all, so a dense
+    // pattern stays cheap and sharp at any zoom.
+    QSGNode *createPatternNode(const Page &page, QSizeF size)
     {
-        const double length = std::hypot(vector.x(), vector.y());
-        return length > 0.0 ? vector / length : QPointF{};
+        if (page.background == Background::Plain || page.spacing <= 0)
+            return nullptr;
+        std::vector<QPointF> triangles;
+        const double thickness = page.thickness;
+        const double spacing = page.spacing;
+        const auto columns = static_cast<int>(std::ceil(size.width() / spacing));
+        const auto rows = static_cast<int>(std::ceil(size.height() / spacing));
+        for (int row = 0; row < rows; ++row) {
+            const double y = row * spacing;
+            if (page.background == Background::Ruled) {
+                const QRectF line(0, y, size.width(), thickness);
+                triangles.insert(triangles.end(),
+                    { line.topLeft(), line.topRight(), line.bottomLeft(), line.topRight(),
+                        line.bottomRight(), line.bottomLeft() });
+                continue;
+            }
+            for (int column = 0; column < columns; ++column)
+                appendDisc(triangles, { (column * spacing) + (thickness / 2), y + (thickness / 2) },
+                    thickness / 2);
+        }
+        // Light like the paper, which stays light in dark mode.
+        return createTriangleNode(triangles, QColor(0xd5, 0xd5, 0xdc));
     }
 
-    QPointF normal(QPointF direction)
+    // One wave across the middle, as wide as the pen but never wider than the item allows.
+    QSGNode *createSampleNode(QSizeF size, double penWidth, StrokeStyle style, const QColor &color)
     {
-        return { -direction.y(), direction.x() };
-    }
-
-    // Two vertices per point, offset along the miter of the adjoining segments, so corners stay sharp.
-    QSGGeometryNode *createStrokeNode(std::span<const QPointF> points, const QColor &color,
-        double width)
-    {
-        const double half = width / 2.0;
-        // A single point, from a click, becomes a dot.
-        std::vector<QPointF> dot;
-        if (points.size() == 1) {
-            dot = {
-                { points[0].x() - half, points[0].y() },
-                { points[0].x() + half, points[0].y() }
-            };
-            points = dot;
+        const double width = std::min(penWidth, size.height() / 3);
+        const double span = size.width() - (2 * width);
+        const int steps = std::max(1, static_cast<int>(span / 1.5));
+        std::vector<QPointF> points;
+        for (int step = 0; step <= steps; ++step) {
+            const double t = static_cast<double>(step) / steps;
+            points.emplace_back(width + (t * span),
+                (size.height() / 2) - (std::sin(t * 2 * std::numbers::pi) * size.height() / 5));
         }
-
-        const auto count = points.size();
-        auto *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(),
-            static_cast<int>(count * 2));
-        geometry->setDrawingMode(QSGGeometry::DrawTriangleStrip);
-        const std::span vertices(geometry->vertexDataAsPoint2D(), count * 2);
-        const bool closed = count > 2 && points.front() == points.back();
-        for (std::size_t i = 0; i < count; ++i) {
-            // A closed stroke wraps around; an open one has no segment before its start.
-            const auto previous = i > 0 ? points[i - 1] : closed ? points[count - 2] : points[i];
-            const auto next = i + 1 < count ? points[i + 1] : closed ? points[1] : points[i];
-            const auto point = points[i];
-            auto in = unit(point - previous);
-            auto out = unit(next - point);
-            if (in.isNull())
-                in = out;
-            if (out.isNull())
-                out = in;
-            auto tangent = unit(in + out);
-            if (tangent.isNull()) // the stroke turns back on itself
-                tangent = in;
-            const auto miter = normal(tangent);
-            const double cosine = QPointF::dotProduct(miter, normal(in));
-            const double length = std::min(half / std::max(cosine, 1e-6), half * MiterLimit);
-            const auto left = point + (miter * length);
-            const auto right = point - (miter * length);
-            vertices[2 * i].set(static_cast<float>(left.x()), static_cast<float>(left.y()));
-            vertices[(2 * i) + 1].set(static_cast<float>(right.x()), static_cast<float>(right.y()));
-        }
-
-        auto *node = new QSGGeometryNode;
-        node->setGeometry(geometry);
-        node->setFlag(QSGNode::OwnsGeometry);
-        auto *material = new QSGFlatColorMaterial;
-        material->setColor(color);
-        node->setMaterial(material);
-        node->setFlag(QSGNode::OwnsMaterial);
-        return node;
+        const auto triangles = tessellateStroke(points, width, style);
+        return triangles.empty() ? nullptr : createTriangleNode(triangles, color);
     }
 
 } // namespace
@@ -122,6 +102,7 @@ void StrokeItem::setPenColor(const QColor &color)
     if (color == m_penColor)
         return;
     m_penColor = color;
+    update();
     Q_EMIT penColorChanged();
 }
 
@@ -137,6 +118,36 @@ void StrokeItem::setPenWidth(double width)
     m_penWidth = width;
     Q_EMIT penWidthChanged();
     update();
+}
+
+StrokeStyle StrokeItem::penStyle() const
+{
+    return m_penStyle;
+}
+
+void StrokeItem::setPenStyle(StrokeStyle style)
+{
+    if (style == m_penStyle)
+        return;
+    m_penStyle = style;
+    update();
+    Q_EMIT penStyleChanged();
+}
+
+bool StrokeItem::isPreview() const
+{
+    return m_preview;
+}
+
+void StrokeItem::setPreview(bool preview)
+{
+    if (preview == m_preview)
+        return;
+    m_preview = preview;
+    setAcceptedMouseButtons(preview ? Qt::NoButton : Qt::LeftButton);
+    setAcceptTouchEvents(!preview);
+    update();
+    Q_EMIT previewChanged();
 }
 
 void StrokeItem::mousePressEvent(QMouseEvent *event)
@@ -235,6 +246,13 @@ bool StrokeItem::eventFilter(QObject *watched, QEvent *event)
     return false;
 }
 
+void StrokeItem::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
+{
+    QQuickItem::geometryChange(newGeometry, oldGeometry);
+    if (newGeometry.size() != oldGeometry.size())
+        update();
+}
+
 void StrokeItem::begin(QPointF position)
 {
     m_live = { position };
@@ -275,32 +293,47 @@ void StrokeItem::cancel()
 
 QSGNode *StrokeItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
 {
+    if (m_preview) {
+        delete oldNode;
+        return createSampleNode(size(), m_penWidth, m_penStyle, m_penColor);
+    }
+
     // Runs on the render thread while the GUI thread waits, so reading the store is safe here.
-    auto *root = oldNode;
+    // The first child holds the pattern, every further child one stroke.
+    auto *root = oldNode && oldNode->type() == QSGNode::BasicNodeType ? oldNode : nullptr;
     if (!root) {
+        delete oldNode;
         root = new QSGNode;
-        m_rendered.strokes.clear();
+        root->appendChildNode(new QSGNode);
+        m_rendered = {};
+        m_patternSize = {};
     }
     static const Sketch none;
-    const Sketch &strokes = m_store ? m_store->sketch() : none;
+    const Sketch &sketch = m_store ? m_store->sketch() : none;
+
+    if (sketch.page != m_rendered.page || size() != m_patternSize) {
+        auto *pattern = root->firstChild();
+        delete pattern->firstChild();
+        if (auto *node = createPatternNode(sketch.page, size()))
+            pattern->appendChildNode(node);
+        m_patternSize = size();
+    }
 
     // A stroke never changes, so its node stays valid while the same stroke is in its place.
-    const auto keep = static_cast<int>(
-        std::ranges::mismatch(m_rendered.strokes, strokes.strokes).in1
+    const auto keep = static_cast<int>(std::ranges::mismatch(m_rendered.strokes, sketch.strokes).in1
         - m_rendered.strokes.begin());
-    while (root->childCount() > keep) {
-        auto *node = root->lastChild();
-        root->removeChildNode(node);
-        delete node;
-    }
-    for (const auto &stroke : strokes.strokes | std::views::drop(keep))
-        root->appendChildNode(createStrokeNode(stroke->points, QColor::fromString(stroke->color),
-            stroke->width));
-    m_rendered = strokes;
+    while (root->childCount() > keep + 1)
+        delete root->lastChild();
+    for (const auto &stroke : sketch.strokes | std::views::drop(keep))
+        root->appendChildNode(
+            createTriangleNode(tessellateStroke(stroke->points, stroke->width, stroke->style),
+                QColor::fromString(stroke->color)));
+    m_rendered = sketch;
 
     // The stroke being drawn is rebuilt on every update and removed on the next one.
     if (!m_live.empty())
-        root->appendChildNode(createStrokeNode(m_live, m_penColor, m_penWidth));
+        root->appendChildNode(createTriangleNode(
+            tessellateStroke(m_live, m_penWidth, m_penStyle, false), m_penColor));
     return root;
 }
 

@@ -8,7 +8,7 @@ import App.Canvas
 TestCase {
     id: testCase
 
-    name: "PenSizePicker"
+    name: "PenPicker"
     width: 400
     height: 400
     visible: true
@@ -17,31 +17,40 @@ TestCase {
     Component {
         id: pickerComponent
 
-        PenSizePicker {
+        PenPicker {
             penWidth: 4
             penColor: "black"
             paperColor: "white"
             minimum: 1
             maximum: 72
+            penStyle: Canvas.StrokeStyle.Pen
         }
     }
 
     SignalSpy {
-        id: pickedSpy
+        id: widthSpy
 
-        signalName: "picked"
+        signalName: "widthPicked"
+    }
+
+    SignalSpy {
+        id: styleSpy
+
+        signalName: "stylePicked"
     }
 
     function init(): void {
         failOnWarning(/.?/);
-        pickedSpy.clear();
+        widthSpy.clear();
+        styleSpy.clear();
     }
 
-    function openedPicker(): PenSizePicker {
+    function openedPicker(): PenPicker {
         const picker = createTemporaryObject(pickerComponent, testCase);
-        pickedSpy.target = picker;
+        widthSpy.target = picker;
+        styleSpy.target = picker;
         mouseClick(picker);
-        tryCompare(findChild(picker, "penSizePopup"), "opened", true);
+        tryCompare(findChild(picker, "penPopup"), "opened", true);
         return picker;
     }
 
@@ -52,8 +61,8 @@ TestCase {
         compare(slider.orientation, Qt.Vertical);
         mouseClick(slider, slider.width / 2, slider.topPadding);
 
-        compare(pickedSpy.count, 1);
-        compare(pickedSpy.signalArguments[0][0], picker.maximum);
+        compare(widthSpy.count, 1);
+        compare(widthSpy.signalArguments[0][0], picker.maximum);
     }
 
     function test_previewShowsThePenWidth(): void {
@@ -61,5 +70,18 @@ TestCase {
         const preview = findChild(picker, "penSizePreview");
 
         compare(preview.children[0].width, picker.penWidth);
+    }
+
+    function test_tilesPickAStyle(): void {
+        const picker = openedPicker();
+        const ink = findChild(picker, "penStyleInk");
+        const pen = findChild(picker, "penStylePen");
+        verify(pen.checked);
+        verify(!ink.checked);
+
+        mouseClick(ink);
+
+        compare(styleSpy.count, 1);
+        compare(styleSpy.signalArguments[0][0], Canvas.StrokeStyle.Ink);
     }
 }

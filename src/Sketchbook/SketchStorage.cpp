@@ -22,6 +22,13 @@ struct glz::meta<App::Canvas::Background>
     static constexpr auto value = enumerate("plain", Plain, "dots", Dots, "ruled", Ruled);
 };
 
+template <>
+struct glz::meta<App::Canvas::StrokeStyle>
+{
+    using enum App::Canvas::StrokeStyle;
+    static constexpr auto value = enumerate("pen", Pen, "ink", Ink, "calligraphy", Calligraphy);
+};
+
 // QPointF keeps its coordinates private, so the JSON shape is written explicitly.
 namespace App::Sketchbook {
 

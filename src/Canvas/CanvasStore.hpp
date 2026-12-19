@@ -52,7 +52,7 @@ public:
     [[nodiscard]] static constexpr double maximumPenWidth() { return 72.0; }
 
     Q_INVOKABLE void addStroke(const QList<QPointF> &points, const QColor &color,
-        double width = 4.0);
+        double width = 4.0, App::Canvas::StrokeStyle style = App::Canvas::StrokeStyle::Pen);
     Q_INVOKABLE void clear();
     Q_INVOKABLE void setPageSize(int width, int height);
     Q_INVOKABLE void setBackground(Background background);

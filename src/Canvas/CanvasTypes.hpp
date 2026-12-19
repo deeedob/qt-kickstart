@@ -17,11 +17,16 @@ QML_NAMED_ELEMENT(Canvas)
 enum class Background { Plain, Dots, Ruled };
 Q_ENUM_NS(Background)
 
+// How a pen lays down ink; StrokeGeometry turns each into its outline.
+enum class StrokeStyle { Pen, Ink, Calligraphy };
+Q_ENUM_NS(StrokeStyle)
+
 struct Stroke
 {
     std::vector<QPointF> points;
     std::string color;
     double width = 4.0;
+    StrokeStyle style = StrokeStyle::Pen;
 };
 
 using StrokePtr = std::shared_ptr<const Stroke>;

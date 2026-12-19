@@ -9,6 +9,7 @@
 using namespace Qt::StringLiterals;
 using App::Canvas::Background;
 using App::Canvas::Stroke;
+using App::Canvas::StrokeStyle;
 using App::Sketchbook::SketchDocument;
 using App::Sketchbook::SketchStorage;
 
@@ -19,8 +20,9 @@ SketchDocument twoStrokes()
     return {
         .name = "Garden",
         .strokes = {
-            std::make_shared<const Stroke>(Stroke{
-                .points = { { 1, 2 }, { 3.5, 4 } }, .color = "#ff0000" }),
+            std::make_shared<const Stroke>(Stroke{ .points = { { 1, 2 }, { 3.5, 4 } },
+                .color = "#ff0000",
+                .style = StrokeStyle::Calligraphy }),
             std::make_shared<const Stroke>(Stroke{ .points = { { 0, 0 } }, .color = "#000000" }),
         },
         .page = { .width = 1200, .height = 1600, .background = Background::Dots,
@@ -55,6 +57,8 @@ private Q_SLOTS:
         QCOMPARE(document.strokes.front()->points.back(), QPointF(3.5, 4));
         QCOMPARE(document.strokes.front()->color, "#ff0000");
         QCOMPARE(document.strokes.front()->width, 4.0);
+        QCOMPARE(document.strokes.front()->style, StrokeStyle::Calligraphy);
+        QCOMPARE(document.strokes.back()->style, StrokeStyle::Pen);
         QCOMPARE(document.page.width, 1200);
         QCOMPARE(document.page.height, 1600);
         QCOMPARE(document.page.background, Background::Dots);
@@ -62,7 +66,9 @@ private Q_SLOTS:
         QCOMPARE(document.page.thickness, 3);
         QFile savedFile(QDir(dir.path()).filePath("a.json"_L1));
         QVERIFY(savedFile.open(QIODevice::ReadOnly));
-        QVERIFY(savedFile.readAll().contains("\"background\":\"dots\""));
+        const auto contents = savedFile.readAll();
+        QVERIFY(contents.contains("\"background\":\"dots\""));
+        QVERIFY(contents.contains("\"style\":\"calligraphy\""));
     }
 
     // The point shape on disk is a promise: sketches saved by an earlier version
@@ -89,7 +95,7 @@ private Q_SLOTS:
         QFile file(QDir(dir.path()).filePath("old.json"_L1));
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write(
-            R"({"name":"Old","strokes":[{"points":[{"x":1,"y":2}],"color":"#000000","width":4}],)"
+            R"({"name":"Old","strokes":[{"points":[{"x":1,"y":2}],"color":"#000000","width":4,"style":"ink"}],)"
             R"("page":{"width":1600,"height":1200,"background":"plain","spacing":32,"thickness":1}})");
         file.close();
         SketchStorage storage(dir.path());
@@ -101,6 +107,7 @@ private Q_SLOTS:
         QVERIFY(loaded.front().at(3).toString().isEmpty());
         const auto document = loaded.front().at(2).value<SketchDocument>();
         QCOMPARE(document.strokes.front()->points.front(), QPointF(1, 2));
+        QCOMPARE(document.strokes.front()->style, StrokeStyle::Ink);
     }
 
     void backgroundNamesRoundTrip()
