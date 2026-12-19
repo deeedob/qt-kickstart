@@ -4,97 +4,122 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <location filename="../src/AboutDialog.qml" line="89"/>
+        <location filename="../src/AboutDialog.qml" line="117"/>
         <source>Version %1</source>
         <translation>Versión %1</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="95"/>
+        <location filename="../src/AboutDialog.qml" line="123"/>
         <source>Build info</source>
         <translation>Datos de compilación</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="98"/>
+        <location filename="../src/AboutDialog.qml" line="126"/>
         <source>Build</source>
         <translation>Compilación</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="105"/>
-        <source>Configured (UTC)</source>
-        <translation>Configurado (UTC)</translation>
-    </message>
-    <message>
-        <location filename="../src/AboutDialog.qml" line="111"/>
+        <location filename="../src/AboutDialog.qml" line="139"/>
         <source>Compiler</source>
         <translation>Compilador</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="117"/>
-        <source>Target platform</source>
-        <translation>Plataforma de destino</translation>
-    </message>
-    <message>
-        <location filename="../src/AboutDialog.qml" line="123"/>
-        <source>Build Qt</source>
-        <translation>Qt de compilación</translation>
-    </message>
-    <message>
-        <location filename="../src/AboutDialog.qml" line="138"/>
+        <location filename="../src/AboutDialog.qml" line="162"/>
         <source>Runtime info</source>
         <translation>Entorno de ejecución</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="141"/>
-        <source>Operating system</source>
-        <translation>Sistema operativo</translation>
+        <location filename="../src/AboutDialog.qml" line="212"/>
+        <source>Open log</source>
+        <translation>Abrir registro</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="129"/>
-        <source>Qt linkage</source>
-        <translation>Enlace de Qt</translation>
+        <location filename="../src/AboutDialog.qml" line="217"/>
+        <source>Open licenses</source>
+        <translation>Abrir licencias</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="132"/>
-        <source>Shared</source>
-        <translation>Compartido</translation>
+        <location filename="../src/AboutDialog.qml" line="225"/>
+        <source>Built with Qt, used under the LGPL version 3. The licenses of all third-party components ship with the application.</source>
+        <translation>Creado con Qt, utilizado bajo la LGPL versión 3. Las licencias de los componentes de terceros se incluyen con la aplicación.</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="132"/>
-        <source>Static</source>
-        <translation>Estático</translation>
-    </message>
-    <message>
-        <location filename="../src/AboutDialog.qml" line="147"/>
-        <source>Kernel version</source>
-        <translation>Versión del kernel</translation>
-    </message>
-    <message>
-        <location filename="../src/AboutDialog.qml" line="153"/>
-        <source>Window system</source>
-        <translation>Sistema de ventanas</translation>
-    </message>
-    <message>
-        <location filename="../src/AboutDialog.qml" line="194"/>
+        <location filename="../src/AboutDialog.qml" line="238"/>
         <source>Source code</source>
         <translation>Código fuente</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="202"/>
+        <location filename="../src/AboutDialog.qml" line="246"/>
         <source>Guide</source>
         <translation>Guía</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="181"/>
-        <source>Built with Qt, used under the LGPL version 3. The licenses of all third-party components ship with the application, in its licenses folder.</source>
-        <translation>Creado con Qt, utilizado bajo la LGPL versión 3. Las licencias de los componentes de terceros se incluyen en la carpeta de licencias de la aplicación.</translation>
-    </message>
-    <message>
-        <location filename="../src/AboutDialog.qml" line="174"/>
+        <location filename="../src/AboutDialog.qml" line="217"/>
         <source>Open licenses folder</source>
         <translation>Abrir carpeta de licencias</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="169"/>
+        <location filename="../src/AboutDialog.qml" line="46"/>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="133"/>
+        <source>Built (UTC)</source>
+        <translation>Compilado (UTC)</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="145"/>
+        <source>Target</source>
+        <translation>Destino</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="151"/>
+        <source>Qt</source>
+        <translation>Qt</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="155"/>
+        <source>shared</source>
+        <translation>dinámica</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="155"/>
+        <source>static</source>
+        <translation>estática</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="165"/>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="171"/>
+        <source>Kernel</source>
+        <translation>Kernel</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="177"/>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="183"/>
+        <source>Graphics</source>
+        <translation>Gráficos</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="190"/>
+        <source>Display</source>
+        <translation>Pantalla</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="196"/>
+        <source>Locale</source>
+        <translation>Configuración regional</translation>
+    </message>
+    <message>
+        <location filename="../src/AboutDialog.qml" line="212"/>
         <source>Open log folder</source>
         <translation>Abrir carpeta de registros</translation>
     </message>
@@ -102,12 +127,12 @@
 <context>
     <name>App::AppController</name>
     <message>
-        <location filename="../src/AppController.cpp" line="95"/>
+        <location filename="../src/AppController.cpp" line="161"/>
         <source>Language unavailable</source>
         <translation>Idioma no disponible</translation>
     </message>
     <message>
-        <location filename="../src/AppController.cpp" line="96"/>
+        <location filename="../src/AppController.cpp" line="162"/>
         <source>Could not load the translation for language %1.</source>
         <translation>No se pudo cargar la traducción del idioma %1.</translation>
     </message>
@@ -257,7 +282,7 @@
         <translation>Tinta %1</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="125"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="117"/>
         <source>Undo</source>
         <translation>Deshacer</translation>
     </message>
@@ -277,22 +302,28 @@
         <translation>Rayado</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="132"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="124"/>
         <source>Redo</source>
         <translation>Rehacer</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="139"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="131"/>
         <source>Clear</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="262"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="256"/>
         <source>Draw here.</source>
         <translation>Dibuja aquí.</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="111"/>
+        <location filename="../src/Canvas/PenSizePicker.qml" line="21"/>
+        <source>Pen size</source>
+        <translation>Tamaño del trazo</translation>
+    </message>
+    <message>
+        <location filename="../src/Canvas/PenSizePicker.qml" line="48"/>
+        <location filename="../src/Canvas/PenSizePicker.qml" line="59"/>
         <source>%1 px</source>
         <translation>%1 px</translation>
     </message>
@@ -337,12 +368,12 @@
         <translation>Grosor</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="272"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="266"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="301"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="295"/>
         <source>Fit canvas to window</source>
         <translation>Ajustar lienzo a la ventana</translation>
     </message>
@@ -373,17 +404,17 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../src/Main.qml" line="48"/>
+        <location filename="../src/Main.qml" line="52"/>
         <source>Back</source>
         <translation>Volver</translation>
     </message>
     <message>
-        <location filename="../src/Main.qml" line="108"/>
+        <location filename="../src/Main.qml" line="117"/>
         <source>Sketch name</source>
         <translation>Nombre del dibujo</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Main.qml" line="125"/>
+        <location filename="../src/Main.qml" line="133"/>
         <source>%n stroke(s)</source>
         <translation>
             <numerusform>%n trazo</numerusform>
@@ -391,7 +422,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Main.qml" line="125"/>
+        <location filename="../src/Main.qml" line="133"/>
         <source>%n point(s)</source>
         <translation>
             <numerusform>%n punto</numerusform>
@@ -399,17 +430,25 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/Main.qml" line="133"/>
+        <location filename="../src/AppMenu.qml" line="17"/>
+        <source>More options</source>
+        <translation>Más opciones</translation>
+    </message>
+    <message>
+        <location filename="../src/AppMenu.qml" line="48"/>
+        <location filename="../src/Main.qml" line="145"/>
         <source>Switch to light theme</source>
         <translation>Cambiar al tema claro</translation>
     </message>
     <message>
-        <location filename="../src/Main.qml" line="133"/>
+        <location filename="../src/AppMenu.qml" line="48"/>
+        <location filename="../src/Main.qml" line="145"/>
         <source>Switch to dark theme</source>
         <translation>Cambiar al tema oscuro</translation>
     </message>
     <message>
-        <location filename="../src/Main.qml" line="145"/>
+        <location filename="../src/AppMenu.qml" line="71"/>
+        <location filename="../src/Main.qml" line="159"/>
         <source>About</source>
         <translation>Acerca de</translation>
     </message>
@@ -417,27 +456,27 @@
 <context>
     <name>NotificationCard</name>
     <message>
-        <location filename="../src/Notify/NotificationCard.qml" line="114"/>
+        <location filename="../src/Notify/NotificationCard.qml" line="105"/>
         <source>Success</source>
         <translation>Éxito</translation>
     </message>
     <message>
-        <location filename="../src/Notify/NotificationCard.qml" line="118"/>
+        <location filename="../src/Notify/NotificationCard.qml" line="109"/>
         <source>Warning</source>
         <translation>Advertencia</translation>
     </message>
     <message>
-        <location filename="../src/Notify/NotificationCard.qml" line="121"/>
+        <location filename="../src/Notify/NotificationCard.qml" line="112"/>
         <source>Error</source>
         <translation>Error</translation>
     </message>
     <message>
-        <location filename="../src/Notify/NotificationCard.qml" line="122"/>
+        <location filename="../src/Notify/NotificationCard.qml" line="113"/>
         <source>Information</source>
         <translation>Información</translation>
     </message>
     <message>
-        <location filename="../src/Notify/NotificationCard.qml" line="182"/>
+        <location filename="../src/Notify/NotificationCard.qml" line="173"/>
         <source>Dismiss notification</source>
         <translation>Cerrar notificación</translation>
     </message>
