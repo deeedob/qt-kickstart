@@ -46,14 +46,16 @@ jobs:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
 
-      # The host Qt needs the Linux release build's packages, and libltdl for libpq's libxcrypt.
+      # The host Qt needs the Linux release build's packages, and more: its build tools ask for
+      # qtbase's default features, which add X11 session management (libSM, libICE) and libpq,
+      # whose libxcrypt needs libltdl.
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-14 autoconf autoconf-archive automake libtool pkg-config \
             '^libxcb.*-dev' libx11-xcb-dev libxrender-dev libxi-dev libxkbcommon-dev \
             libxkbcommon-x11-dev libgl1-mesa-dev libegl1-mesa-dev libwayland-dev \
-            libfontconfig1-dev libdbus-1-dev libltdl-dev
+            libfontconfig1-dev libdbus-1-dev libltdl-dev libsm-dev libice-dev
           echo "CXX=g++-14" >> "$GITHUB_ENV"
 
       - name: Install the Android NDK and platform
