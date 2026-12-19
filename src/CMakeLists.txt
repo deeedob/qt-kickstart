@@ -71,6 +71,13 @@ if(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     )
 endif()
+if(ANDROID)
+    set_target_properties(app PROPERTIES
+        QT_ANDROID_PACKAGE_NAME "${APP_BUNDLE_ID}"
+        QT_ANDROID_APP_NAME "${APP_DISPLAY_NAME}"
+        QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+    )
+endif()
 
 target_link_libraries(app PRIVATE
     # Nothing calls QtSvg directly, but the deploy tool only ships the SVG icon plugin with it.
@@ -87,6 +94,8 @@ app_copy_notices(app)
 install(TARGETS app
     BUNDLE DESTINATION .
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    # On Android the executable is a shared library that Java loads.
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
 )
 app_archive_symbols(app)
 
