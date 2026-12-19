@@ -1,0 +1,58 @@
+name: Publish release
+
+# A v* tag publishes the packages that the release workflow already built for the tagged
+# commit; nothing is built again. Run "Release packages" on the commit first, then push the
+# tag. The release text comes from .github/release-notes/<tag>.md.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the release build of this commit
+        run: |
+          run=$(gh run list --workflow release.yml --commit "$GITHUB_SHA" --status success \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run" ]; then
+            echo "::error::No successful release build of $GITHUB_SHA. Run the release workflow on this commit, then push the tag again."
+            exit 1
+          fi
+          gh run download "$run" --pattern 'release-package-*' --dir packages
+
+      # Build names carry the commit; release names carry the platform people pick by.
+      - name: Name the packages for the release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          app=$(basename "$(find packages -name '*.dmg')" | cut -d- -f1)
+          echo "APP_NAME=$app" >> "$GITHUB_ENV"
+          mkdir dist
+          while IFS= read -r file; do
+            case "$(basename "$file")" in
+              *-Darwin-*.dmg) platform=macOS-arm64.dmg ;;
+              *-Windows-*.zip) platform=Windows-x64.zip ;;
+              *-Linux-*.AppImage) platform=Linux-x86_64.AppImage ;;
+              *-release-signed.apk) platform=Android-arm64.apk ;;
+              *-release.aab) platform=Android-arm64.aab ;;
+              *) echo "Not a release package: $file" >&2; exit 1 ;;
+            esac
+            cp "$file" "dist/$app-$version-$platform"
+          done < <(find packages -type f)
+          ls -l dist
+          # Every platform ships, with a signed APK, or nothing is published.
+          test "$(ls dist | wc -l)" -eq 5
+
+      - name: Publish the release
+        run: |
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          test -f "$notes"
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+            --title "$APP_NAME ${GITHUB_REF_NAME#v}" --notes-file "$notes"

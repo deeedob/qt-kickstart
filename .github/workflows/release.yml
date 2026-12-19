@@ -1,13 +1,11 @@
 name: Release packages
 
-# Builds Qt itself with vcpkg. The first run takes hours, so it runs on
-# demand or for a release tag only; later runs reuse the binary cache.
-# Pushing a tag such as v1.0.0 also publishes a GitHub release with every
-# platform's package, using .github/release-notes/<tag>.md as its text.
+# Builds every platform's package, with Qt itself built by vcpkg. The first run
+# takes hours, so it runs on demand; later runs reuse the binary cache. To
+# release, run it on a commit, then tag that commit: publish.yml turns these
+# packages into the GitHub release without building again.
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
 
 env:
   VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
@@ -129,48 +127,3 @@ jobs:
     with:
       package: true
     secrets: inherit
-
-  publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, android]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: release-package-*
-          path: packages
-
-      # Build names carry the commit; release names carry the platform people pick by.
-      - name: Name the packages for the release
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          app=$(basename "$(find packages -name '*.dmg')" | cut -d- -f1)
-          echo "APP_NAME=$app" >> "$GITHUB_ENV"
-          mkdir dist
-          while IFS= read -r file; do
-            case "$(basename "$file")" in
-              *-Darwin-*.dmg) platform=macOS-arm64.dmg ;;
-              *-Windows-*.zip) platform=Windows-x64.zip ;;
-              *-Linux-*.AppImage) platform=Linux-x86_64.AppImage ;;
-              *-release-signed.apk) platform=Android-arm64.apk ;;
-              *-release.aab) platform=Android-arm64.aab ;;
-              *) echo "Not a release package: $file" >&2; exit 1 ;;
-            esac
-            cp "$file" "dist/$app-$version-$platform"
-          done < <(find packages -type f)
-          ls -l dist
-          # Every platform ships, with a signed APK, or nothing is published.
-          test "$(ls dist | wc -l)" -eq 5
-
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          notes=".github/release-notes/$GITHUB_REF_NAME.md"
-          test -f "$notes"
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
-            --title "$APP_NAME ${GITHUB_REF_NAME#v}" --notes-file "$notes"
