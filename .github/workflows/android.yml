@@ -21,7 +21,7 @@ env:
   VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
   # Qt for Android is built with this NDK; vcpkg's Qt uses the same one.
   ANDROID_NDK_VERSION: "30.0.16248370"
-  ANDROID_PLATFORM_VERSION: "android-37"
+  ANDROID_PLATFORM_VERSION: "android-37.0"
 
 jobs:
   android:
