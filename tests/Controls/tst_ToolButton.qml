@@ -48,13 +48,13 @@ TestCase {
 
     function test_hoverShowsTheTextAsToolTip(): void {
         const button = createTemporaryObject(buttonComponent, testCase);
-        const toolTip = findChild(button, "toolTip");
-        verify(!toolTip.visible);
+        // Created on first hover, so a list of buttons stays cheap.
+        verify(!findChild(button, "toolTip"));
 
         mouseMove(button);
 
-        tryVerify(() => toolTip.visible);
-        compare(toolTip.text, "Add");
+        tryVerify(() => findChild(button, "toolTip")?.visible ?? false);
+        compare(findChild(button, "toolTip").text, "Add");
     }
 
     function test_clickTakesFocusFromEditor(): void {

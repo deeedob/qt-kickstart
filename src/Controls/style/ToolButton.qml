@@ -45,11 +45,16 @@ T.ToolButton {
         border.color: Theme.accent
     }
 
-    ToolTip {
-        objectName: "toolTip"
-        text: control.text
-        visible: control.showToolTip && control.display === T.AbstractButton.IconOnly
-                 && control.text !== "" && control.hovered
-        delay: 600
+    // Created on first hover: a popup per button makes every list row expensive to create.
+    Instantiator {
+        active: control.hovered
+        delegate: ToolTip {
+            objectName: "toolTip"
+            parent: control
+            text: control.text
+            visible: control.showToolTip && control.display === T.AbstractButton.IconOnly
+                     && control.text !== "" && control.hovered
+            delay: 600
+        }
     }
 }
