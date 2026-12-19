@@ -66,6 +66,27 @@ private Q_SLOTS:
         QVERIFY(window->isVisible());
     }
 
+    // demo:begin
+    // Android sends its back gesture as Qt::Key_Back; unhandled, the app goes to the background.
+    void backReturnsFromAnOpenPage()
+    {
+        App::ApplicationRuntime runtime;
+        QVERIFY(runtime.loadQml());
+        auto *window = qobject_cast<QQuickWindow *>(runtime.rootObject());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *stack = window->findChild<QQuickItem *>(u"pageStack"_s);
+        QVERIFY(stack);
+        runtime.sketchbook().create();
+        QTRY_COMPARE(stack->property("depth").toInt(), 2);
+
+        QTest::keyClick(window, Qt::Key_Back);
+
+        QTRY_COMPARE(stack->property("depth").toInt(), 1);
+        QVERIFY(window->isVisible());
+    }
+    // demo:end
+
     void narrowWindowCollectsHeaderActionsInAMenu()
     {
         App::ApplicationRuntime runtime;

@@ -24,6 +24,11 @@ ApplicationWindow {
     flags: Qt.platform.os === "android" || Qt.platform.os === "ios" ? Qt.Window | Qt.ExpandedClientAreaHint :
                                                                       Qt.Window
 
+    function goBack(): void {
+        console.info(navigationLog, "Returning to sketchbook");
+        stack.pop();
+    }
+
     // demo:begin
     onClosing: function (close) {
         close.accepted = window.sketchbook.requestClose();
@@ -67,10 +72,7 @@ ApplicationWindow {
                 icon.source: Theme.icon("arrow-left")
                 text: qsTr("Back")
                 visible: stack.depth > 1
-                onClicked: {
-                    console.info(navigationLog, "Returning to sketchbook");
-                    stack.pop();
-                }
+                onClicked: window.goBack()
             }
 
             Label {
@@ -186,6 +188,7 @@ ApplicationWindow {
     StackView {
         id: stack
 
+        objectName: "pageStack"
         anchors.fill: parent
         // demo:begin
         initialItem: SketchbookPage {
@@ -212,6 +215,14 @@ ApplicationWindow {
         when: stack.depth > 1
     }
     // demo:end
+
+    // Android's back gesture arrives as the Back key; unhandled, the system hides the app.
+    // Open popups close on it by themselves.
+    Shortcut {
+        sequence: "Back"
+        enabled: stack.depth > 1
+        onActivated: window.goBack()
+    }
 
     AboutDialog {
         id: about
