@@ -1,47 +1,57 @@
-# Learn the idea, verify the detail {#sec-learning}
+# Continuing to learn {#sec-learning}
 
-Qt rewards a clear mental model and current references. Know why bindings, event loops, and
-ownership work. Look up exact APIs every time.
+Qt is easier to navigate when you pair a clear mental model with current primary references.
+Once you understand how the event loop, object ownership and property bindings fit together,
+you can look up individual APIs as you need them and evaluate examples critically.
 
-## Read from primary sources {#sec-reading}
+## Reading primary sources {#sec-reading}
 
-Start with the Qt module overview, then a current example, then the reference for the types it
-uses. Tests in Qt and this template show supported behaviour better than old snippets online.
-
-## Spot old Qt advice {#sec-stale-qt}
-
-Qt 5 code often still compiles, but it can teach the wrong shape. Prefer CMake,
-`qt_add_qml_module()`, typed signal connections, `QML_ELEMENT`, and required properties
-over qmake, string-based connections, manual type registration, and context properties.
-
-| Older Qt advice | Current Qt Quick approach |
-|---|---|
-| qmake and `.pro` files | CMake and `qt_add_qml_module()` |
-| `qmlRegisterType()` in `main()` | declarative QML type registration |
-| context properties | typed required properties |
-| string-based `SIGNAL` and `SLOT` | typed function-pointer connections |
-| `import QtQuick 2.15` | versionless `import QtQuick` |
-
-Older examples can still explain a concept, but verify the APIs against the Qt version your
-application uses before adopting the code.
-
-## Give an agent ground truth {#sec-agent-skills}
-
-Project rules belong in `AGENTS.md`. Current Qt documentation and Qt-specific agent skills
-supply the missing API context. Tests, compiler warnings, `qmllint`, and sanitizers decide
-whether a suggested change works.
-
-The Qt agent-skills repository offers focused guidance for QML, CMake, tests, and review, as
-well as a documentation server for looking up APIs. They provide framework context; your
-project's `AGENTS.md` supplies local commands and architecture rules. The same tests and checks
-help a person and an agent find mistakes early.
-
-## Keep ownership of the result {#sec-own}
-
-Read generated code, run the checks, and keep only what you can explain. An assistant can
-accelerate work. It cannot own the release.
+When learning an unfamiliar part of Qt, start with its module overview to understand the model
+it uses, read a current example to see the pieces connected, and check the class reference for
+exact contracts and lifetimes. Tests in Qt and in this template are also useful references:
+they show how an API behaves under real assertions, unlike undated snippets copied across old
+blog posts or forum threads.
 
 ::: {.more}
-**Read more:** [Qt agent skills](https://github.com/TheQtCompanyRnD/agent-skills) and
-[Qt documentation](https://doc.qt.io/qt-6/).
+**Read more:** [Qt documentation](https://doc.qt.io/qt-6/).
 :::
+
+## Recognizing older Qt patterns {#sec-stale-qt}
+
+Older Qt 5 examples often still compile in Qt 6, which makes outdated patterns easy to adopt
+by accident. When reading external articles or answers, watch for older idioms that have
+cleaner modern replacements:
+
+| Older Qt pattern | Current Qt Quick approach |
+|---|---|
+| qmake and `.pro` files | CMake and `qt_add_qml_module()` |
+| `qmlRegisterType()` in `main()` | declarative registration with `QML_ELEMENT` |
+| context properties (`setContextProperty()`) | typed `required property` inputs |
+| string-based `SIGNAL()` and `SLOT()` | typed function-pointer `connect()` |
+| versioned `import QtQuick 2.15` | versionless `import QtQuick` |
+
+An older article can still explain an underlying idea well; verify the current CMake and C++ or
+QML APIs against your target Qt version before copying its code.
+
+## Working with coding agents {#sec-agent-skills}
+
+Coding assistants often mix Qt 5 habits with Qt 6 APIs unless given clear local and framework
+context. Put project-specific commands, layer boundaries and conventions in `AGENTS.md` so both
+teammates and tools read the same rules. Pair that with current Qt documentation and Qt's
+agent skills, which provide focused guidance for QML, CMake, testing and code review alongside
+a documentation lookup server.
+
+Treat generated changes the same way as hand-written ones: compiler warnings, `qmllint`,
+automated tests and sanitizers check whether a suggestion actually holds up.
+
+::: {.more}
+**Template:** `AGENTS.md`
+
+**Read more:** [Qt agent skills](https://github.com/TheQtCompanyRnD/agent-skills).
+:::
+
+## Keeping ownership of the code {#sec-own}
+
+Read every change before accepting it, run the verification suite and keep only code you can
+explain and maintain. Tools and references can speed up implementation, while responsibility
+for the shipped application stays with you.

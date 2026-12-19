@@ -39,7 +39,7 @@ book:
         - 09-patterns.qmd
         - 10-look-and-feel.qmd
         - 11-essentials.qmd
-    - part: "Test and maintain"
+    - part: "Testing and quality"
       chapters:
         - 12-testing.qmd
         - 13-quality.qmd

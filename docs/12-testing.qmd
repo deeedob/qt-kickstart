@@ -1,107 +1,149 @@
-# Tests describe the contract {#sec-testing}
+# Testing {#sec-testing}
 
-A test is a fast answer to “did this behaviour change?” Test the lowest layer that proves the
-rule. Most tests should not need a window.
+An automated test checks that the application behaves as expected. It gives you a quick way
+to catch a regression when you change code, and it records an example of how a component is
+supposed to work.
 
-## Test at the boundary {#sec-test-layers}
+## Start with a behavior
 
-::: {.content-visible when-format="html"}
+A useful test begins with a specific outcome. Set up a situation, perform an action and
+check what happened. For example, after adding a stroke to an empty canvas, the sketch should
+contain that stroke and undo should be available.
 
-::: {.panel-tabset}
+Focus on what callers or users can observe rather than every detail of the implementation.
+That lets you improve the internals without rewriting tests when the behavior stays the same.
 
-### Core
+## Test-driven development
 
-Test plain C++ without a GUI. It is fast and has no window.
+In **test-driven development** (TDD), you use a short feedback loop to shape a change:
 
-A library of plain C++ has its own test target, beside the code it tests. This project has
-no such library, so every test here drives a Qt class.
+1. **Red:** write a test for the next behavior and run it. Check that it fails for the reason
+   you expect, not because of a typo or broken setup.
+2. **Green:** make the smallest change that makes the test pass.
+3. **Refactor:** improve the code and tests while keeping the tests passing.
 
-### Store or view model
+Repeat the cycle in small steps. Seeing the test fail first helps establish that it actually
+checks the behavior you want to add or fix. TDD is a way to guide development, not a
+requirement that every useful test must have been written first.
 
-Test QObject state, signals, and file behaviour with Qt Test. Sketchbook creates a temporary
-directory and checks the result exactly as the view would.
+## Testing C++ with Qt Test {#sec-test-layers}
 
-`QTemporaryDir` gives a test its own file space. `QSignalSpy` records signal emissions, so a
-test can check both the resulting state and whether an observer was notified.
+Qt Test lets you exercise C++ classes without starting the application interface. This is
+useful for state and behavior that do not depend on how a screen is drawn.
 
-::: {.snippet source="tests/Sketchbook/tst_SketchbookViewModel.cpp"}
+Sketchbook tests the canvas store by creating an empty store, adding a stroke and checking
+the result:
 
-```cpp
-    void createAddsAndOpensAnEmptySketch()
-        QCOMPARE(entries(storage).size(), 1);\n    }
-```
-
-:::
-
-### QML component
-
-Test visual input and component behaviour with Qt Quick Test. The test still creates a window;
-the offscreen platform lets CI run it without a physical display.
-
-::: {.snippet source="tests/Canvas/tst_StrokeItem.qml"}
-
-```qml
-    function test_dragReportsTheDrawnPoints(): void {
-        compare(points[2], Qt.point(90, 80));\n    }
-```
-
-:::
-
-:::
-:::
-
-::: {.content-visible unless-format="html"}
-
-### Core
-
-Test plain C++ without a GUI. A library of plain C++ has its own test target, beside the code
-it tests. This project has no such library, so every test here drives a Qt class.
-
-### Store or view model
-
-Test QObject state, signals, and file behaviour with Qt Test. Use a temporary directory and
-`QSignalSpy` to record emissions while checking the resulting state.
-
-::: {.snippet source="tests/Sketchbook/tst_SketchbookViewModel.cpp"}
+::: {.adapted source="tests/Canvas/tst_CanvasStore.cpp"}
 
 ```cpp
-    void createAddsAndOpensAnEmptySketch()
-        QCOMPARE(entries(storage).size(), 1);\n    }
+void addStrokeRecordsAnEdit()
+{
+    CanvasStore store;
+    QSignalSpy edited(&store, &CanvasStore::edited);
+
+    store.addStroke({ { 1, 2 }, { 3, 4 } }, Qt::red);
+
+    QCOMPARE(store.sketch().strokes.size(), 1);
+    QVERIFY(store.canUndo());
+    QCOMPARE(edited.count(), 1);
+}
 ```
 
 :::
 
-### QML component
+The test sets up a fresh store, performs an edit and checks the resulting state. `QCOMPARE`
+compares values and reports a failure when they differ; `QVERIFY` checks a condition.
+`QSignalSpy` records emissions, so the test also checks that the store told observers about
+the edit.
 
-Test visual input and component behaviour with Qt Quick Test. The offscreen platform supplies
-a window without requiring a physical display in CI.
+In the full file, test functions are slots of a QObject test class.
+`QTEST_GUILESS_MAIN` supplies an entry point for running them without a GUI application.
+The test does not need to create the canvas view to check the store's behavior.
 
-::: {.snippet source="tests/Canvas/tst_StrokeItem.qml"}
+## Testing QML components
+
+Qt Quick Test lets you create a component, interact with it and check what it does. This is
+useful when the behavior depends on QML bindings, signals or user input.
+
+Sketchbook tests that dragging on `StrokeItem` reports a finished stroke. The following
+example keeps the setup, input and signal check:
+
+::: {.adapted source="tests/Canvas/tst_StrokeItem.qml"}
 
 ```qml
+TestCase {
+    id: testCase
+    name: "StrokeItem"
+    width: 200
+    height: 200
+    visible: true
+    when: windowShown
+
+    Component {
+        id: itemComponent
+        StrokeItem { anchors.fill: parent }
+    }
+
+    SignalSpy {
+        id: finishedSpy
+        signalName: "strokeFinished"
+    }
+
     function test_dragReportsTheDrawnPoints(): void {
-        compare(points[2], Qt.point(90, 80));\n    }
+        const item = createTemporaryObject(itemComponent, testCase);
+        finishedSpy.target = item;
+
+        mousePress(item, 10, 10);
+        mouseMove(item, 50, 40, -1, Qt.LeftButton);
+        mouseRelease(item, 50, 40);
+
+        compare(finishedSpy.count, 1);
+    }
+}
 ```
 
 :::
 
-:::
+`TestCase` groups test functions, and `createTemporaryObject()` gives this test a fresh item
+that is cleaned up afterward. The mouse functions simulate the drag; `SignalSpy` records the
+component's `strokeFinished` signal. The full test also checks the points carried by the
+signal.
 
-## Determinism builds trust {#sec-determinism}
+Mouse input needs a visible window, so the test waits for `windowShown`. In the test preset,
+Qt uses the offscreen platform, allowing the suite to run without a physical display.
 
-Wait for a condition with `QTRY_*` or `tryCompare()`, not a fixed sleep. Create temporary
-files per test. Each test sets up its own state and treats unexpected warnings as failures.
+## Keeping tests reliable {#sec-determinism}
 
-Qt Test can fail on unexpected warnings with `QTest::failOnWarning()` in `init()`; QML tests
-can use `failOnWarning(/.?/)`. A test that deliberately triggers a warning should declare the
-expected message immediately before the operation. That catches broken bindings and invalid
-model updates even when the visible assertion still passes.
+Tests are most useful when they give the same answer each time. Give each test its own
+starting state so it does not depend on the order in which tests run. For file operations,
+`QTemporaryDir` provides a separate directory without touching a user's data.
 
-## Models need their own checks {#sec-model-tester}
+Some results arrive later through the event loop. Instead of sleeping for a fixed time, use
+`QTRY_COMPARE` or `QTRY_VERIFY` in C++, and `tryCompare()` or `tryVerify()` in QML. These
+retry a check until it succeeds or times out.
 
-A model must pair every data mutation with correct begin and end signals. Add
-`QAbstractItemModelTester` to model tests: it catches broken model contracts close to the
-change.
+Unexpected warnings can reveal problems even when an assertion passes. Sketchbook calls
+`QTest::failOnWarning()` in C++ test setup and `failOnWarning(/.?/)` in QML. When a test
+deliberately triggers a warning, it declares the expected message immediately beforehand.
+
+For a `QAbstractItemModel`, `QAbstractItemModelTester` checks the model's contracts as the
+test exercises it. Sketchbook uses it when testing its sketch list model.
+
+## Running the tests
+
+The development workflow configures, builds and runs the test suite:
+
+```sh
+cmake --workflow --preset dev
+```
+
+After building, run the tests again with `ctest --preset dev`. To focus on one test while
+working, CTest can select it by name:
+
+```sh
+ctest --preset dev -R '^tst_CanvasStore$'
+```
 
 ::: {.more}
 **Template:** `tests/Sketchbook/`, and `tests/Canvas/`

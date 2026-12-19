@@ -1,143 +1,128 @@
-# A release is a promise {#sec-shipping}
+# Preparing a release {#sec-shipping}
 
-A release is more than a built executable. It is an identified package that runs on a user's
-machine, includes its notices, and can be supported after it ships.
+A successful build is a start, not yet a release. Users need an identifiable package that
+works on their machines, includes its dependencies and notices, and can be supported after
+it ships.
 
-## Install before you package {#sec-deploy}
+To get there, build and test the application, install and deploy its files, and package the
+result. Identify the version, verify the packages, then prepare them for distribution.
+@sec-distribution covers signing and platform-specific distribution.
 
-Install into a clean prefix, then collect the QML modules, plugins, and libraries it needs.
-Qt's deployment script handles each platform; linuxdeploy finishes the Linux AppDir.
-Test that result away from the development machine.
+## Install, deploy and package {#sec-deploy}
 
-Deployment is platform-specific. A macOS application uses a bundle, Windows needs DLLs beside
-the executable, and Linux packages need their runtime dependencies arranged for the target
-system. CPack wraps the installed files in a platform-specific package. Test the package on a
-clean machine: a development machine may hide missing plugins or libraries.
+An executable built on your machine may rely on libraries, Qt plugins and QML modules found
+in your development environment. A user may not have those files. **Deployment** gathers the
+runtime pieces the application needs and places them where the installed application can
+find them.
 
-The template packages a disk image on macOS, a ZIP archive on Windows, and an AppImage
-on Linux. On Windows, Qt's deploy
-step knows its own DLLs; the install rules also copy other runtime DLLs required by the app.
-Qt plugins load at runtime, so a missing platform plugin may only become visible on a clean
-machine.
+CMake's install rules describe what goes into the installed application. Sketchbook also
+generates a Qt deployment script and runs it during installation:
 
-::: {.snippet source="src/CMakeLists.txt"}
-
-```cmake
-install(TARGETS app
-    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"\n)
-```
-
-:::
-
-The template generates and installs Qt's deployment script:
-
-::: {.snippet source="src/CMakeLists.txt"}
+::: {.adapted source="src/CMakeLists.txt"}
 
 ```cmake
 qt_generate_deploy_qml_app_script(
+    TARGET app
+    OUTPUT_SCRIPT _deploy_script
+    NO_UNSUPPORTED_PLATFORM_ERROR
+)
 install(SCRIPT "${_deploy_script}")
 ```
 
 :::
 
-The script runs during installation, after the app is in place. It collects Qt's required
-libraries, plugins, and QML imports. Linux packaging uses CPack's External generator to stage
-the install rules under `AppDir/usr`. Qt puts libraries, plugins, and QML under `usr/lib`,
-where linuxdeploy can scan every binary for further dependencies before making the AppImage.
+The script deploys the needed Qt libraries, plugins and QML imports for supported platforms.
+Other dependencies can need additional handling: for example, Sketchbook's Windows install
+rules also copy the application's other runtime DLLs.
 
-## Versions describe user impact {#sec-versions-and-backports}
+Once the installed layout is ready, **packaging** turns it into a distributable. Sketchbook
+uses CPack to produce a disk image on macOS, a ZIP archive on Windows and an AppImage on
+Linux. The AppImage includes many dependencies, but still relies on the host environment,
+including system libraries, graphics drivers and display services. Test it on the Linux
+systems you intend to support.
 
-For an application, a version tells users what upgrade they are taking. Use the three SemVer
-numbers as a clear expectation:
+Test the finished package in a clean environment, not just from the build directory. A
+development machine can hide missing dependencies, including plugins that are only loaded
+when the application runs.
+
+::: {.more}
+**Template:** `src/CMakeLists.txt`, `cmake/Packaging.cmake`
+
+**Read more:** [Qt deployment with CMake](https://doc.qt.io/qt-6/cmake-deployment.html).
+:::
+
+## Give the release an identity {#sec-versions-and-backports}
+
+A version helps users understand which release they have and what to expect from an upgrade.
+**Semantic Versioning** is one convention for communicating that expectation:
 
 | Release | User expectation |
 |---|---|
-| Patch, `1.2.1` | fixes a problem without changing normal use |
-| Minor, `1.3.0` | adds compatible capability |
+| Patch, `1.2.1` | fixes a problem without breaking compatibility |
+| Minor, `1.3.0` | adds compatible functionality |
 | Major, `2.0.0` | makes an incompatible change to a supported contract |
 
-A tag such as `v1.2.1` identifies the exact source of a release. Define what users may rely
-on, for example a document format or CLI command. Internal refactoring is not a major release.
+For an application, first decide what compatibility means to your users. It might include a
+document format, a command-line interface or an integration with another application. An
+internal refactor alone does not necessarily require a major version.
+
 Before `1.0.0`, SemVer treats the public API as unstable, so communicate compatibility
-expectations directly to users.
+expectations directly to users. A Git tag such as `v1.2.1` identifies the source used for a
+release. Keep that identity with the packages and matching debug symbols so that a reported
+problem can be traced back to the right build.
 
-## Maintenance branches keep fixes traceable {#sec-backports}
+::: {.more}
+**Read more:** [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+:::
 
-Support an older release only when users need it. Fix and test the issue on the main line,
-then copy the small, tested fix to the maintenance branch.
+## Build and verify release artifacts {#sec-ci}
+
+A repeatable release process builds and tests the chosen source, then prepares packages for
+the platforms you support. Automation helps make those steps consistent, but a successful
+build alone does not prove that the package works on a user's machine.
+
+Sketchbook's release workflow is started manually. It builds and tests on the configured
+platforms, packages the application and uploads the results as workflow artifacts. Download
+and test those artifacts before publishing. The workflow does not create a GitHub release or
+set up signing; @sec-distribution explains why signing matters.
+
+Keep the exact distributed binaries and their matching **debug symbols**. Symbols help turn
+addresses in a crash report into information a debugger can use. Sketchbook archives
+application symbols separately for each platform and records build identity with them.
+Rebuilding the same source does not necessarily produce symbols that match an earlier
+binary. The template does not collect or upload crash reports automatically.
+
+::: {.more}
+**Template:** `.github/workflows/release.yml`, `cmake/Packaging.cmake`
+:::
+
+## Licenses travel with the product {#sec-licenses}
+
+Qt, libraries, fonts and other assets can carry different license obligations. Review what
+your application distributes and include the required notices and license texts with the
+product, not only in its source repository.
+
+Sketchbook records license information for repository files in `REUSE.toml` and includes
+notices in its packages. The About dialog provides a way to find them. A license inventory and
+automated checks help, but they do not replace reviewing the obligations for your release.
+
+## Maintaining older releases {#sec-backports}
+
+Some users may need a fix without upgrading to the latest feature release. If you choose to
+support an older version, a maintenance branch lets you prepare a patch release without
+including all the later work.
+
+One approach is to fix and test the issue on the main line, then backport the relevant commit:
 
 ```sh
 git switch release/1.2
 git cherry-pick -x <fix-commit>
 ```
 
-The `-x` trailer records the source commit when the pick applies without conflicts. After
-resolving a conflict, check the message and add the reference if needed. That trace matters
-when a future fix needs the same branch. Release the backport with its own patch tag.
-
-```{mermaid}
-flowchart LR
-    A[Release 1.2.0] --> B[Later work on main] --> C[Fix on main]
-    A --> D[Maintenance branch 1.2] --> E[Backport and release 1.2.1]
-    C -. cherry-pick .-> E
-```
-
-## CI makes the package repeatable {#sec-ci}
-
-A release workflow should build, test, deploy, package, and archive the result on every
-supported platform. Symbol files make crash reports useful, so a production release process
-must preserve matching debug symbols before removing debug information from distributed
-binaries. The template archives application symbols separately from each release package: a
-`.dSYM` on macOS, a linker `.pdb` with MSVC on Windows, and a `.debug` file on Linux.
-The symbol artifact includes the commit, version, platform, and architecture. Keep it with the
-matching package; rebuilding the same commit does not guarantee matching binary identities.
-
-Packaging removes debug information from the staged macOS and Linux application while keeping
-function symbols for runtime traces. The build-tree executable stays unchanged. Windows keeps
-debug information in its separate PDB. The archive covers the application and its linked static
-code, not the deployed Qt libraries or other shared dependencies. Preserve matching dependency
-symbols separately when you need to diagnose those libraries.
-
-Use the archive for offline analysis: match a macOS crash report's binary UUID to the dSYM
-with `dwarfdump --uuid`, load the matching executable and `.debug` file into GDB on Linux,
-or load the matching executable and PDB into Visual Studio or WinDbg on Windows. The commit
-metadata helps locate a build; the debugger's binary identity check establishes the symbol
-match. Keep the exact distributed executable as well as its symbols.
-
-Application logs can capture handled errors and stack traces while the process still runs.
-The template does not collect operating-system crash reports or minidumps automatically, and
-it has no crash-report upload service. External symbols support investigation once you obtain
-a crash report or dump; they do not add crash collection.
-
-The template's release workflow is started manually. It builds and tests on the configured
-platforms, packages the app, and uploads workflow artifacts for inspection. Download and test
-those artifacts before you publish a release; creating a workflow artifact does not itself
-publish a GitHub release.
-
-## Licenses travel with the product {#sec-licenses}
-
-Ship notices and required license texts for Qt, libraries, fonts, and other assets. REUSE
-keeps the source inventory checkable. Licensing needs project-specific review before release.
-
-Qt and each third-party library, font, and icon may carry different terms. Keep the applicable
-notices and license texts with the distributed app, not only in the source repository. The
-About dialog provides a way to find the installed notices. `REUSE.toml` records license
-information for repository files, and the REUSE check helps find files without coverage.
-
-Notices live in `licenses/` beside the executable on every platform, including inside the
-macOS bundle and Linux AppImage. Development builds copy them to the same relative location.
-The application uses one relative lookup, with no build-machine path or fallback.
-On macOS that path is an internal link to `Contents/Resources/licenses`, where resource files
-belong for code signing.
+For a conflict-free pick, `-x` records the source commit in the new commit message. If there
+are conflicts, check the message and add the reference if needed. Test the fix on the
+maintenance branch too, then identify the patch release with its own version and tag.
 
 ::: {.more}
-**Template:** `cmake/Packaging.cmake` and
-`.github/workflows/release.yml`
-
-**Read more:** [Qt deployment with CMake](https://doc.qt.io/qt-6/cmake-deployment.html),
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html), and
-[Git cherry-pick](https://git-scm.com/docs/git-cherry-pick),
-[GNU separate debug files](https://sourceware.org/binutils/docs/binutils/objcopy.html),
-[LLVM dSYM generation](https://llvm.org/docs/CommandGuide/dsymutil.html), and
-[CMake linker PDB files](https://cmake.org/cmake/help/v3.31/prop_tgt/PDB_NAME.html).
+**Read more:** [Git cherry-pick](https://git-scm.com/docs/git-cherry-pick).
 :::

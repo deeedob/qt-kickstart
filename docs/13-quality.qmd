@@ -1,65 +1,86 @@
-# Quality gates catch repeatable mistakes {#sec-quality}
+# Code quality {#sec-quality}
 
-Tools are useful when they run before review and give the same result locally and in CI. Make
-the safe path the short command.
+Tests check behavior you have thought to test. Compiler checks, static analysis and runtime
+diagnostics can catch other mistakes along the way. Enable useful checks early, keep their
+feedback actionable and run them regularly, so a problem is easier to fix while the change is
+still fresh.
 
-## Warnings belong to the code that owns them {#sec-warnings}
+## Compiler warnings {#sec-warnings}
 
-Treat warnings as errors for first-party targets. Keep third-party headers as system headers
-instead of muting your own warnings. Qt strict mode turns risky compatibility APIs into
-compile errors before they become bugs.
+Compiler warnings point out code that may be incorrect or difficult to maintain, even when it
+compiles. Enabling useful warnings and fixing them as you work makes that feedback easier to
+notice than a long list of warnings everyone has learned to ignore.
 
-Set warning options on your own targets, so they do not become requirements for every consumer
-or third-party dependency. `cmake/AppTargetDefaults.cmake` applies the template's settings to
-first-party targets.
+Sketchbook selects warning options for its own C++ sources in
+`cmake/AppTargetDefaults.cmake`. It does not apply those extra options to Qt-generated code or
+third-party targets: the project should be responsible for fixing warnings in the code it
+maintains.
+
+The development preset also sets `CMAKE_COMPILE_WARNING_AS_ERROR`. CMake uses that setting
+when creating targets, so supported compilers treat warnings as build errors. This keeps new
+warnings from slipping into a successful build; it does not choose which warnings the compiler
+reports.
 
 ## Qt strict mode {#sec-strict-mode}
 
-`QT_ENABLE_STRICT_MODE_UP_TO` disables selected APIs that Qt considers error-prone up to the
-version you specify. The template also enables `QT_NO_CAST_FROM_ASCII`: a byte string must be
-converted to a `QString` deliberately. For example, use `QString::fromUtf8()` when UTF-8 data
-comes from outside the program, or a Qt string literal when the text is known at compile time.
-Explicit conversion makes the encoding part of the code rather than a guess.
+Qt also offers a stricter set of API rules. `QT_ENABLE_STRICT_MODE_UP_TO` disables selected
+Qt APIs considered error-prone or suboptimal, so code using them needs to choose an explicit
+alternative. Set it to the oldest Qt version your application supports. Sketchbook sets it to
+Qt 6.12.
+
+The template separately enables `QT_NO_CAST_FROM_ASCII`, which prevents implicit conversion
+from a byte string to `QString`. Use `QString::fromUtf8()` when UTF-8 data comes from outside
+the program, or a Qt string literal when the text is known at compile time. Making the
+conversion explicit avoids guessing the encoding.
 
 ## Sanitizers find memory mistakes early {#sec-sanitizers}
 
-Run an AddressSanitizer and UndefinedBehaviorSanitizer build regularly. They cost more than a
-normal test run but turn memory corruption into a stack trace near the cause.
+Some mistakes only become visible when code runs. **Sanitizers** add checks to a diagnostic
+build: AddressSanitizer can detect problems such as use-after-free and buffer overflows, while
+UndefinedBehaviorSanitizer detects several forms of undefined behavior.
 
-AddressSanitizer detects problems such as use-after-free and buffer overflows;
-UndefinedBehaviorSanitizer detects several kinds of undefined behaviour. ThreadSanitizer
-looks for data races, but needs a separate build from AddressSanitizer.
+Run the tests with sanitizers regularly, especially after changes to memory ownership or
+low-level code. They only check the paths that actually run, so they complement tests rather
+than replace them.
 
 ```sh
 cmake --workflow --preset asan
 ```
 
-## Hardening stays in the release {#sec-hardening}
+This preset enables AddressSanitizer and UndefinedBehaviorSanitizer together. It is not
+supported by the template's MSVC configuration, which accepts AddressSanitizer alone.
+ThreadSanitizer checks for data races and requires a separate build from AddressSanitizer.
 
-Sanitizers are diagnostic builds. Compiler and standard-library hardening adds selected
-checks to release builds too. It can make some memory errors fail closer to their cause; it
-does not replace tests or sanitizers. The template configures its first-party targets in
-`cmake/AppTargetDefaults.cmake`.
+## Hardening for released applications {#sec-hardening}
 
-## One check answers one question {#sec-linters}
+Sanitizers are for diagnosing problems during development. **Hardening** adds selected
+protections to the application itself, including release builds, so that some mistakes are
+detected or made harder to exploit when the application is running.
+
+Use the protections your compiler, standard library and target platform support.
+Sketchbook enables hardening by default and selects options for its supported toolchains in
+`cmake/AppTargetDefaults.cmake`. Hardening is another layer of defense, not a replacement for
+fixing defects or running tests.
+
+## QML tooling {#sec-qml-tools}
+
+QML has useful checks of its own. `qmllint` analyzes QML for problems such as invalid types,
+bindings and imports; `qmlformat` applies consistent formatting. `qmlls` brings completion,
+navigation and diagnostics into an editor. The module metadata generated by
+`qt_add_qml_module()` helps the tools understand the application's types.
+
+## Run the checks {#sec-linters}
+
+Sketchbook's `check` target brings its available checks together for the application's code:
+C++ formatting and analysis, QML linting and REUSE license checks. Some tools are optional,
+so read the output: a missing tool can mean a check was skipped even when the target succeeds.
+To apply formatting, run the `format` target and review the resulting changes.
+
+Run the checks before sharing a change:
 
 ```sh
 cmake --build --preset dev --target check
-cmake --build --preset dev --target format
 ```
-
-The check target combines C++ formatting and analysis, QML checks, and REUSE when their tools
-are available. The format target changes formatting in place, so review its result before
-staging.
-
-The build helper checks which optional tools are available and may skip a check if its tool is
-missing. Read the output rather than assuming that a successful target ran every optional tool.
-
-## QML tooling keeps the view typed {#sec-qml-tools}
-
-Use `qmllint` to catch QML type, binding, and import problems. Use `qmlformat` for
-consistent layout. Use `qmlls` in an editor for the same feedback while writing. The module
-metadata generated by `qt_add_qml_module()` makes those tools useful.
 
 ::: {.more}
 **Template:** `cmake/Checks.cmake`, `.qmllint.ini`, and `.qmlformat.ini`

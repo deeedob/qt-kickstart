@@ -189,7 +189,7 @@ In Sketchbook, `main()` creates an `ApplicationRuntime` that builds the objects:
 
 ```cpp
     m_storage = std::make_unique<Sketchbook::SketchStorage>(sketchDirectory);
-        *m_notifications);
+    m_sketchbook = std::make_unique<Sketchbook::SketchbookViewModel>(*m_storage, *m_canvas,\n        *m_notifications);
 ```
 
 :::

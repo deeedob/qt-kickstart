@@ -1,37 +1,53 @@
-# Mobile changes the edges {#sec-mobile}
+# Mobile platforms {#sec-mobile}
 
-Qt Quick lets a shared application core reach Android and iOS. The device changes the view,
-lifecycle, and permissions, not the reason to keep state separate.
+Qt Quick lets an application share its C++ core and state management across desktop, Android
+and iOS. Moving to mobile changes the edges of the application: touch input, screen geometry,
+lifecycle rules, toolchains and permissions. Keeping domain state separate from the view and
+platform boundary lets those adaptations stay local.
 
-## Touch and lifecycle shape the view {#sec-mobile-device}
+Sketchbook's current presets target desktop builds. When you add Android or iOS targets, the
+same architectural boundaries apply.
 
-Design for fingers, smaller rotating screens, and suspension at any time. Save after meaningful
-edits, not only when the app quits. Use `QStandardPaths` because each app has its own
-sandbox.
+## Touch, screens and lifecycle {#sec-mobile-device}
 
-Touch targets need enough room for a finger, and hover cannot be the only way to discover an
-action. Orientation and screen density can change the space available to a view. The operating
-system can suspend or terminate an app while it is in the background, so do not rely on a
-normal quit to save work. Keeping these concerns in the view and platform boundary helps the
-core remain shared with the desktop app.
+Mobile interfaces are driven by fingers on smaller screens that rotate and vary in pixel
+density. Give interactive controls comfortable touch targets, and do not rely on hover as the
+only way to reveal or trigger an action. Use layouts that adapt to portrait, landscape and
+system safe areas rather than assuming a resizable desktop window.
 
-## Native toolchains build the package {#sec-mobile-build}
+Mobile operating systems also manage application lifetime differently. The system can suspend
+or terminate an application while it is in the background without going through a desktop quit
+flow. Save user work after meaningful edits rather than waiting for shutdown, and store files
+in locations returned by `QStandardPaths` so data stays inside the application's sandbox.
 
-Android needs its SDK and NDK; iOS needs Xcode and an Apple toolchain. Install the matching Qt
-kits, then let CMake configure against the target platform.
+## Toolchains and device testing {#sec-mobile-build}
 
-Qt provides separate kits for Android and iOS. A mobile build is cross-compiled with the
-platform toolchain; test on the target device as well as an emulator or simulator, because
-input, graphics, and lifecycle behaviour can differ.
+A mobile build cross-compiles the application with the target platform's native toolchain and a
+matching Qt kit. Android builds require the Android SDK and NDK; iOS builds require macOS,
+Xcode and Apple's toolchain. Once the kit and toolchain are installed, CMake configures and
+packages the application for that target.
 
-## Permissions ask at the moment of need {#sec-permissions}
-
-Declare a permission in platform metadata and request it when a feature needs it. Explain the
-benefit in the UI. A request for camera access makes sense beside scanning, not at first launch.
-Android uses its manifest; iOS uses `Info.plist` with a usage description. Qt provides a
-common API for requesting supported permissions at runtime.
+Emulators and simulators are convenient for everyday iteration, but test on physical devices
+before shipping. Touch responsiveness, graphics drivers, memory pressure and background
+suspension often behave differently on real hardware.
 
 ::: {.more}
-**Read more:** [Qt mobile development](https://doc.qt.io/qt-6/mobiledevelopment.html) and
-[Qt permissions](https://doc.qt.io/qt-6/permissions.html).
+**Read more:** [Qt mobile development](https://doc.qt.io/qt-6/mobiledevelopment.html).
+:::
+
+## Runtime permissions {#sec-permissions}
+
+Mobile platforms restrict access to device capabilities and user data such as the camera,
+microphone, photos or location. Using them takes two steps: declare the permission in the
+platform metadata (`AndroidManifest.xml` on Android, `Info.plist` with a usage description on
+iOS) and request access at runtime when a feature needs it.
+
+Ask at the moment the user chooses the feature, such as opening a scanner, rather than on
+first launch when the reason is unclear. Explain what the feature does with that access, and
+keep the rest of the application usable when the user declines. Qt's permission APIs provide a
+common C++ and QML interface for checking and requesting supported permissions across
+platforms.
+
+::: {.more}
+**Read more:** [Qt permissions](https://doc.qt.io/qt-6/permissions.html).
 :::

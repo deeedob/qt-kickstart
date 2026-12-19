@@ -1,72 +1,103 @@
-# Trust is part of distribution {#sec-distribution}
+# Distributing your application {#sec-distribution}
 
-A package needs to look trustworthy to the operating system before it can look trustworthy to
-a user. Signing connects the package to its publisher and detects later changes.
+Once you have a release package, decide how users will find, install and update it. You can
+offer a download yourself, publish through an app store or use both. Each channel has its own
+expectations for packages, publisher identity and updates.
 
-## Sign the final artifact {#sec-signing}
+## Signing and trust {#sec-signing}
 
-Archive symbols and remove application debug information during deployment, then sign every
-contained binary, then sign the installer or disk image. A file
-changed after signing loses its signature.
+Code signing associates software with a signing identity and helps the recipient detect
+changes made after it was signed. A valid signature does not, by itself, prove that an
+application is safe. Operating systems and distribution channels also apply their own trust
+checks.
 
-```{mermaid}
-flowchart LR
-    B[Build] --> T[Test] --> D[Deploy and archive symbols] --> S[Sign application]
-    S --> P[Package] --> SP[Sign package] --> N[Notarize on macOS]
-```
+Finish preparing the application before signing its contents: changing a signed file can
+invalidate its signature. The exact order and which artifacts need signatures depend on the
+platform and distribution channel. Protect signing credentials and keep them out of the
+repository.
 
-## macOS needs notarization {#sec-sign-macos}
+Sketchbook's release workflow produces packages for inspection, but it does not configure
+code signing or publish them to a store.
 
-Outside the App Store, use a Developer ID certificate, the hardened runtime, notarization, and
-stapling. Keep the certificate and notarization credentials in the CI secret store, never in
-the repository.
+## macOS {#sec-sign-macos}
 
-Notarization submits the signed app or package to Apple for automated checks. Stapling attaches
-the resulting ticket, so Gatekeeper can check it when the user is offline. The template's
-release workflow builds packages; it does not configure signing or notarization for you.
+When a user opens an app downloaded outside the Mac App Store, macOS checks its developer
+identity and notarization. Without these, Gatekeeper may prevent the app from opening and
+show a warning. A user may be able to override it, but asking people to change security
+settings is an awkward way to introduce your application.
 
-## Windows uses Authenticode {#sec-sign-windows}
+For direct distribution, Apple provides **Developer ID** signing. Notarization submits the
+signed software to Apple for automated checks; stapling attaches the resulting ticket so it
+can also be found when the user is offline. This is separate from App Store review.
+Signing and notarization make the normal installation experience smoother, though macOS can
+still ask the user to confirm opening a downloaded app.
 
-Sign executables and installers with an Authenticode certificate and a timestamp. The timestamp
-keeps a signature valid after the certificate expires. Use a hardware-backed or cloud signing
-service for CI keys.
-
-## Linux ships an AppImage {#sec-linux-package}
-
-The Linux release workflow produces an x86-64 `.AppImage`. CPack stages the application under
-`usr/` in an AppDir. Qt 6.12's deployment script adds QML imports, Qt libraries, and plugins,
-including SVG, X11, Wayland, and the offscreen platform used by tests. Linuxdeploy then
-collects further dependencies and fixes their runtime paths. Its bundled AppImage output
-plugin builds the final image. No separate linuxdeploy Qt plugin is needed.
-
-On x86-64 Linux, install linuxdeploy using the checksum-verified download
-commands in `.github/workflows/release.yml`, then add their directory to `PATH`:
-
-```sh
-export PATH="$PWD/.cache/linuxdeploy:$PATH"
-cmake --workflow --preset release
-```
-
-The workflow pins a tagged linuxdeploy release, including its AppImage output plugin.
-Packaging requires `patchelf` and a shared Qt 6.12 installation with X11 and Wayland support.
-The project's vcpkg Qt feature provides that Qt configuration. The packaging tool runs through
-AppImage's extraction fallback, so building needs no FUSE mount.
-
-An AppImage still depends on the host's Linux ABI, glibc, graphics drivers, and display
-services. The Ubuntu 24.04 build establishes that baseline; it does not promise support for
-older distributions. Test hardware rendering and desktop integration on the systems you support.
-Users can extract the image with `--appimage-extract`, replace its dynamic Qt libraries,
-and run `squashfs-root/AppRun`. Notices are in `usr/bin/licenses/` inside the image.
-Its `system-docs` link exposes linuxdeploy's system-library notices; `common` contains the
-shared license texts referenced by Debian and Ubuntu copyright files.
-
-## Stores trade control for services {#sec-stores}
-
-A store handles discovery, trust, and updates, but adds its own sandbox, review process, and
-package rules. Choose it when those services are worth the platform constraints.
+The Apple Developer Program provides the credentials used for Developer ID distribution as
+well as access to App Store distribution.
 
 ::: {.more}
-**Read more:** [Qt macOS deployment](https://doc.qt.io/qt-6/macos-deployment.html) and
-[Microsoft code signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options),
-and [Qt Linux deployment](https://doc.qt.io/qt-6/linux-deployment.html).
+**Read more:** [Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+and [Safely open apps on your Mac](https://support.apple.com/en-us/102445).
+:::
+
+## Windows {#sec-sign-windows}
+
+Windows can warn users about an unrecognized download or block it under some security
+policies. Signing a directly distributed application with **Authenticode** identifies the
+publisher and helps establish trust. A trusted timestamp can help a signature remain
+verifiable after the signing certificate expires, subject to the applicable trust checks.
+
+Signing does not guarantee that warnings disappear: Microsoft Defender SmartScreen also
+considers the reputation of the publisher and the specific download. A new signed application
+can still trigger a warning.
+
+::: {.more}
+**Read more:** [Code signing for Windows apps](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
+and [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+:::
+
+## Linux distribution channels {#sec-linux-package}
+
+On Linux, users often install software through a **package manager** and its configured
+repositories. The package manager can install dependencies and deliver updates alongside
+the rest of the system. The package format and submission process depend on the distribution
+and repository; a maintainer may package the application for you.
+
+Other channels include Flatpak repositories such as Flathub or a direct AppImage download.
+Choose the channels that fit the systems you support and how you plan to deliver updates.
+@sec-deploy describes the AppImage produced by Sketchbook's release workflow.
+
+::: {.more}
+**Read more:** [Qt for Linux deployment](https://doc.qt.io/qt-6/linux-deployment.html)
+and [Flathub](https://flathub.org/).
+:::
+
+## App stores {#sec-stores}
+
+Stores can help users discover, install and update an application, but publishing also means
+following the store's account, packaging and review requirements. Check those requirements
+before committing to a channel; fees and policies can change.
+
+On **macOS and iOS**, the App Store is Apple's store. Distribution through it requires Apple
+Developer Program membership and submission through App Store Connect. macOS apps can also
+be distributed directly; on iOS, alternative distribution is available under specific
+conditions in eligible regions.
+
+On **Android**, Google Play uses a Play Console developer account and requires verification.
+New apps are submitted as Android App Bundles; Google Play generates device-specific APKs
+from them. Other Android distribution channels are also available, with their own
+requirements.
+
+On **Windows**, the Microsoft Store uses a Partner Center developer account and accepts
+several application package types.
+
+The template's release workflow targets desktop packages, not mobile or store submissions.
+@sec-mobile introduces the additional work involved in building for mobile devices.
+
+::: {.more}
+**Read more:** [Apple Developer Program](https://developer.apple.com/programs/),
+[alternative distribution on Apple platforms](https://developer.apple.com/documentation/marketplacekit/participating-in-alternative-distribution-for-specific-regions),
+[Google Play Console](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en),
+[Android App Bundles](https://developer.android.com/guide/app-bundle) and
+[Microsoft Store publishing](https://learn.microsoft.com/en-us/windows/apps/publish/).
 :::
