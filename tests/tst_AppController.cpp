@@ -6,6 +6,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QLibraryInfo>
+#include <QtCore/QLocale>
 #include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSettings>
@@ -161,17 +162,26 @@ private Q_SLOTS:
         const auto details = controller.buildDetails();
         QVERIFY(!details.gitSha().isEmpty());
         QVERIFY(!details.buildType().isEmpty());
-        QVERIFY(!details.buildTimestamp().isEmpty());
-        QVERIFY(!details.compiler().isEmpty());
-        QVERIFY(!details.system().isEmpty());
         QCOMPARE(details.qtVersion(), QString::fromLatin1(QT_VERSION_STR));
         QCOMPARE(details.sharedQt(), QLibraryInfo::isSharedBuild());
+        // Short enough for one line on a phone.
+        QVERIFY2(QRegularExpression(u"^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$"_s)
+                     .match(details.buildTimestamp())
+                     .hasMatch(),
+            qPrintable(details.buildTimestamp()));
+        QVERIFY2(
+            QRegularExpression(u"^\\S+ \\d+(\\.\\d+){0,2}$"_s).match(details.compiler()).hasMatch(),
+            qPrintable(details.compiler()));
+        QVERIFY2(QRegularExpression(u"^(macos|windows|linux|android)-(arm64|x86_64)$"_s)
+                     .match(details.system())
+                     .hasMatch(),
+            qPrintable(details.system()));
         const App::RuntimeInfo runtime = controller.runtimeInfo();
-        QCOMPARE(runtime.operatingSystem(), QSysInfo::prettyProductName());
-        QCOMPARE(runtime.kernelVersion(),
-            QSysInfo::kernelType() + " "_L1 + QSysInfo::kernelVersion());
-        QCOMPARE(runtime.processArchitecture(), QSysInfo::buildCpuArchitecture());
-        QCOMPARE(runtime.windowSystem(), QGuiApplication::platformName());
+        QCOMPARE(runtime.operatingSystem(), QSysInfo::prettyProductName().simplified());
+        QVERIFY(runtime.kernelVersion().startsWith(QSysInfo::kernelType() + " "_L1));
+        QVERIFY(!runtime.kernelVersion().contains(u'-'));
+        QVERIFY(runtime.cpu().startsWith(QSysInfo::buildCpuArchitecture()));
+        QCOMPARE(runtime.locale(), QLocale::system().name());
     }
 
     void exposesGeneratedBuildInfo()
@@ -203,8 +213,8 @@ private Q_SLOTS:
                 property runtimeInfo info: AppController.runtimeInfo
                 property string osName: info.operatingSystem
                 property string kernel: info.kernelVersion
-                property string architecture: info.processArchitecture
-                property string windowSystem: info.windowSystem
+                property string cpu: info.cpu
+                property string locale: info.locale
                 property bool shared: AppController.buildDetails.sharedQt
             }
         )",
@@ -213,10 +223,9 @@ private Q_SLOTS:
         QVERIFY2(object, qPrintable(component.errorString()));
         QCOMPARE(object->property("sha").toString(), App::Gen::buildInfo.gitSha());
         QCOMPARE(object->property("osName").toString(), QSysInfo::prettyProductName());
-        QCOMPARE(object->property("kernel").toString(),
-            QSysInfo::kernelType() + " "_L1 + QSysInfo::kernelVersion());
-        QCOMPARE(object->property("architecture").toString(), QSysInfo::buildCpuArchitecture());
-        QCOMPARE(object->property("windowSystem").toString(), QGuiApplication::platformName());
+        QCOMPARE(object->property("kernel").toString(), controller.runtimeInfo().kernelVersion());
+        QCOMPARE(object->property("cpu").toString(), controller.runtimeInfo().cpu());
+        QCOMPARE(object->property("locale").toString(), QLocale::system().name());
         QCOMPARE(object->property("shared").toBool(), QLibraryInfo::isSharedBuild());
     }
 

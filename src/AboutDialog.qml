@@ -8,16 +8,44 @@ import App.Controls
 Dialog {
     id: aboutDialog
 
+    // Read when the dialog opens: the window has no graphics device before it first renders.
+    property string graphics
+    property string display
+
     objectName: "aboutDialog"
     width: Math.min(480, parent.width - Theme.spacing * 2)
     padding: Theme.spacing * 2
-    standardButtons: Dialog.Close
+    topPadding: 0
     height: Math.min(implicitHeight, parent.height - Theme.spacing * 2)
+    onAboutToShow: {
+        aboutDialog.graphics = AppController.graphics(ApplicationWindow.window);
+        aboutDialog.display = AppController.display(ApplicationWindow.window);
+    }
 
-    component DetailLabel: Label {
+    component DetailKey: Label {
+        color: Theme.mutedText
+    }
+
+    component DetailValue: Label {
         Layout.fillWidth: true
         color: Theme.text
         wrapMode: Text.Wrap
+    }
+
+    header: Item {
+        implicitHeight: closeButton.implicitHeight + Theme.spacing
+
+        ToolButton {
+            id: closeButton
+
+            objectName: "aboutClose"
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Theme.spacing / 2
+            icon.source: Theme.icon("x")
+            text: qsTr("Close")
+            onClicked: aboutDialog.close()
+        }
     }
 
     component InfoBox: GroupBox {
@@ -61,7 +89,7 @@ Dialog {
         id: aboutScroll
 
         objectName: "aboutScroll"
-        implicitHeight: Math.min(contentColumn.implicitHeight, 560)
+        implicitHeight: contentColumn.implicitHeight
         contentWidth: availableWidth
 
         ColumnLayout {
@@ -94,42 +122,38 @@ Dialog {
                 objectName: "buildInfoBox"
                 title: qsTr("Build info")
 
-                DetailLabel {
+                DetailKey {
                     text: qsTr("Build")
                 }
-                DetailLabel {
+                DetailValue {
                     text: "%1 · %2".arg(AppController.buildDetails.buildType,
                                         AppController.buildDetails.gitSha)
                 }
-                DetailLabel {
-                    text: qsTr("Configured (UTC)")
+                DetailKey {
+                    text: qsTr("Built (UTC)")
                 }
-                DetailLabel {
+                DetailValue {
                     text: AppController.buildDetails.timestamp
                 }
-                DetailLabel {
+                DetailKey {
                     text: qsTr("Compiler")
                 }
-                DetailLabel {
+                DetailValue {
                     text: AppController.buildDetails.compiler
                 }
-                DetailLabel {
-                    text: qsTr("Target platform")
+                DetailKey {
+                    text: qsTr("Target")
                 }
-                DetailLabel {
+                DetailValue {
                     text: AppController.buildDetails.system
                 }
-                DetailLabel {
-                    text: qsTr("Build Qt")
+                DetailKey {
+                    text: qsTr("Qt")
                 }
-                DetailLabel {
-                    text: AppController.buildDetails.qtVersion
-                }
-                DetailLabel {
-                    text: qsTr("Qt linkage")
-                }
-                DetailLabel {
-                    text: AppController.buildDetails.sharedQt ? qsTr("Shared") : qsTr("Static")
+                DetailValue {
+                    text: "%1 · %2".arg(AppController.buildDetails.qtVersion,
+                                        AppController.buildDetails.sharedQt ? qsTr("shared") : qsTr(
+                                                                                  "static"))
                 }
             }
 
@@ -137,23 +161,42 @@ Dialog {
                 objectName: "runtimeInfoBox"
                 title: qsTr("Runtime info")
 
-                DetailLabel {
-                    text: qsTr("Operating system")
+                DetailKey {
+                    text: qsTr("System")
                 }
-                DetailLabel {
+                DetailValue {
                     text: AppController.runtimeInfo.operatingSystem
                 }
-                DetailLabel {
-                    text: qsTr("Kernel version")
+                DetailKey {
+                    text: qsTr("Kernel")
                 }
-                DetailLabel {
+                DetailValue {
                     text: AppController.runtimeInfo.kernelVersion
                 }
-                DetailLabel {
-                    text: qsTr("Window system")
+                DetailKey {
+                    text: qsTr("CPU")
                 }
-                DetailLabel {
-                    text: AppController.runtimeInfo.windowSystem
+                DetailValue {
+                    text: AppController.runtimeInfo.cpu
+                }
+                DetailKey {
+                    text: qsTr("Graphics")
+                }
+                DetailValue {
+                    objectName: "graphicsValue"
+                    text: aboutDialog.graphics
+                }
+                DetailKey {
+                    text: qsTr("Display")
+                }
+                DetailValue {
+                    text: aboutDialog.display
+                }
+                DetailKey {
+                    text: qsTr("Locale")
+                }
+                DetailValue {
+                    text: AppController.runtimeInfo.locale
                 }
             }
 

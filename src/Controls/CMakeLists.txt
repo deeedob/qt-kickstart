@@ -51,6 +51,7 @@ qt_add_qml_module(app_controls
         icons/trash.svg
         icons/undo-2.svg
         icons/unlink-2.svg
+        icons/x.svg
 )
 target_link_libraries(app_controls PRIVATE Qt::QuickControls2)
 app_target_defaults(app_controls)

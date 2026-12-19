@@ -18,7 +18,10 @@
 #include <QtCore/QUrl>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QScreen>
 #include <QtGui/QStyleHints>
+#include <QtQuick/QQuickWindow>
+#include <QtQuick/QSGRendererInterface>
 
 #ifdef Q_OS_ANDROID
 #  include <QtCore/QJniObject>
@@ -34,10 +37,15 @@ Q_STATIC_LOGGING_CATEGORY(lcApp, "app.controller")
 namespace App {
 
 RuntimeInfo::RuntimeInfo()
-    : m_operatingSystem(QSysInfo::prettyProductName())
-    , m_kernelVersion(QSysInfo::kernelType() + " "_L1 + QSysInfo::kernelVersion())
-    , m_processArchitecture(QSysInfo::buildCpuArchitecture())
-    , m_windowSystem(QGuiApplication::platformName())
+    : m_operatingSystem(QSysInfo::prettyProductName().simplified())
+    // The release, without the vendor's build suffix: "6.18.67-android17-6-g..." is 6.18.67.
+    , m_kernelVersion(QSysInfo::kernelType() + " "_L1
+          + QSysInfo::kernelVersion().section(u'-', 0, 0))
+    , m_cpu(QSysInfo::buildCpuArchitecture() == QSysInfo::currentCpuArchitecture()
+              ? QSysInfo::buildCpuArchitecture()
+              : "%1, emulated on %2"_L1.arg(QSysInfo::buildCpuArchitecture(),
+                    QSysInfo::currentCpuArchitecture()))
+    , m_locale(QLocale::system().name())
 {
 }
 
@@ -179,6 +187,41 @@ void AppController::setDarkTheme(bool darkTheme)
 bool AppController::opensFolders() const
 {
     return m_locations.folders;
+}
+
+QString AppController::graphics(QQuickWindow *window) const
+{
+    const QSGRendererInterface *renderer = window ? window->rendererInterface() : nullptr;
+    if (!renderer)
+        return {};
+    switch (renderer->graphicsApi()) {
+    case QSGRendererInterface::OpenGL:
+        return u"OpenGL"_s;
+    case QSGRendererInterface::Direct3D11:
+        return u"Direct3D 11"_s;
+    case QSGRendererInterface::Direct3D12:
+        return u"Direct3D 12"_s;
+    case QSGRendererInterface::Vulkan:
+        return u"Vulkan"_s;
+    case QSGRendererInterface::Metal:
+        return u"Metal"_s;
+    case QSGRendererInterface::Software:
+        return u"Software"_s;
+    default:
+        return {};
+    }
+}
+
+QString AppController::display(QQuickWindow *window) const
+{
+    const QScreen *screen = window ? window->screen() : nullptr;
+    if (!screen)
+        return {};
+    // Logical size at its scale: Qt rounds the logical size, so the physical one is inexact.
+    return u"%1 × %2 @ %3× · %4 Hz"_s.arg(screen->size().width())
+        .arg(screen->size().height())
+        .arg(screen->devicePixelRatio(), 0, 'g', 3)
+        .arg(qRound(screen->refreshRate()));
 }
 
 void AppController::openLog() const

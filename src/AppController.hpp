@@ -6,6 +6,7 @@
 #include <QtCore/QObject>
 #include <QtCore/QString>
 #include <QtQmlIntegration/qqmlintegration.h>
+#include <QtQuick/QQuickWindow>
 
 #include <memory>
 
@@ -23,22 +24,23 @@ struct RuntimeInfo
     QML_VALUE_TYPE(runtimeInfo)
     Q_PROPERTY(QString operatingSystem READ operatingSystem CONSTANT FINAL)
     Q_PROPERTY(QString kernelVersion READ kernelVersion CONSTANT FINAL)
-    Q_PROPERTY(QString processArchitecture READ processArchitecture CONSTANT FINAL)
-    Q_PROPERTY(QString windowSystem READ windowSystem CONSTANT FINAL)
+    Q_PROPERTY(QString cpu READ cpu CONSTANT FINAL)
+    Q_PROPERTY(QString locale READ locale CONSTANT FINAL)
 
 public:
     RuntimeInfo();
 
     [[nodiscard]] const QString &operatingSystem() const { return m_operatingSystem; }
     [[nodiscard]] const QString &kernelVersion() const { return m_kernelVersion; }
-    [[nodiscard]] const QString &processArchitecture() const { return m_processArchitecture; }
-    [[nodiscard]] const QString &windowSystem() const { return m_windowSystem; }
+    // The build's architecture, and the CPU's when it differs: emulation such as Rosetta 2.
+    [[nodiscard]] const QString &cpu() const { return m_cpu; }
+    [[nodiscard]] const QString &locale() const { return m_locale; }
 
 private:
     QString m_operatingSystem;
     QString m_kernelVersion;
-    QString m_processArchitecture;
-    QString m_windowSystem;
+    QString m_cpu;
+    QString m_locale;
 };
 
 class AppController : public QObject
@@ -78,6 +80,9 @@ public:
     void setLanguage(const QString &language);
     void setDarkTheme(bool darkTheme);
 
+    // The graphics API, and the screen the window is on; read once the window renders.
+    Q_INVOKABLE QString graphics(QQuickWindow *window) const;
+    Q_INVOKABLE QString display(QQuickWindow *window) const;
     Q_INVOKABLE void openLog() const;
     Q_INVOKABLE void openLicenses() const;
 

@@ -93,6 +93,9 @@ private Q_SLOTS:
         auto *dialog = window->findChild<QObject *>(u"aboutDialog"_s);
         QVERIFY(dialog);
         QTRY_VERIFY(dialog->property("opened").toBool());
+        // Read from the rendering window when the dialog opens.
+        QVERIFY(!dialog->property("graphics").toString().isEmpty());
+        QVERIFY(dialog->property("display").toString().contains(u"Hz"_s));
     }
 
     void usesTheConfiguredDirectories()
