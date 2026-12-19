@@ -11,7 +11,6 @@
   <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml"><img alt="Guide" src="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml/badge.svg" /></a>
   <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/git-policy.yml"><img alt="Git policy" src="https://github.com/deeedob/qt-kickstart/actions/workflows/git-policy.yml/badge.svg" /></a>
   <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml"><img alt="Release packages" src="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml/badge.svg" /></a>
-  <a href="https://github.com/deeedob/qt-kickstart/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/deeedob/qt-kickstart" /></a>
 </p>
 
 <p align="center">
@@ -20,9 +19,17 @@
 
 Qt Kickstart brings together a guide and a template for building Qt Quick applications with C++. The guide explains the ideas behind the project, from organizing code and connecting C++ to QML to testing, CI and packaging. The template gives you a working application to explore and adapt.
 
-That application is **Sketchbook**, a small drawing app. It gives the guide a concrete example to work with and gives you a starting point for your own project. **[Download Sketchbook](https://github.com/deeedob/qt-kickstart/releases/latest)** for Android, macOS, Windows and Linux from the release page.
+That application is **Sketchbook**, a small drawing app. It gives the guide a concrete example to work with and gives you a starting point for your own project.
 
 It also includes things many applications need, such as light and dark themes, translations and persistent settings.
+
+## Download
+
+Try Sketchbook before you build it: the latest release has ready-to-run packages for macOS, Windows, Linux and Android.
+
+<p align="center">
+  <a href="https://github.com/deeedob/qt-kickstart/releases/latest"><img src="docs/images/download.svg" width="340" height="64" alt="Download Sketchbook for macOS, Windows, Linux and Android" /></a>
+</p>
 
 ## Start here
 

@@ -47,3 +47,10 @@ SPDX-License-Identifier = "ISC AND MIT"
 path = ["cmake/licenses/GPL-3.0-only.txt", "cmake/licenses/LGPL-3.0-only.txt"]
 SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc."
 SPDX-License-Identifier = "LicenseRef-FSF-verbatim"
+
+# Platform glyphs from Simple Icons (https://simpleicons.org); the brands are their owners'
+# trademarks.
+[[annotations]]
+path = "docs/images/download.svg"
+SPDX-FileCopyrightText = ["2026 Dennis Oberst", "Simple Icons Collaborators"]
+SPDX-License-Identifier = "MIT-0 AND CC0-1.0"
