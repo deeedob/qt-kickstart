@@ -15,7 +15,7 @@ choices:
 ::: {.snippet source="src/AboutDialog.qml"}
 
 ```qml
-    component DetailLabel: Label {
+    component DetailValue: Label {
         Layout.fillWidth: true
         color: Theme.text
         wrapMode: Text.Wrap
@@ -24,7 +24,7 @@ choices:
 
 :::
 
-The dialog can use `DetailLabel` wherever it needs that appearance. If the component becomes
+The dialog can use `DetailValue` wherever it needs that appearance. If the component becomes
 useful across screens, it can move into its own QML file. @sec-components explains how
 components can also declare their inputs and outputs.
 

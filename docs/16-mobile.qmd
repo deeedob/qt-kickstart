@@ -1,50 +1,121 @@
 # Mobile platforms {#sec-mobile}
 
-Qt Quick lets an application share its C++ core and state management across desktop, Android
-and iOS. Moving to mobile changes the edges of the application: touch input, screen geometry,
-lifecycle rules, toolchains and permissions. Keeping domain state separate from the view and
-platform boundary lets those adaptations stay local.
+Qt Quick lets an application share its C++ core, stores and view models across desktop,
+Android and iOS. Moving to mobile changes the edges of the application: cross-compilation,
+packaging, touch input, screen geometry, sandboxed storage, lifecycle rules and permissions.
+Keeping domain state separate from the view and platform boundary lets those adaptations stay
+local, without mobile-specific branches inside the core logic.
 
-Sketchbook's current presets target desktop builds. When you add Android or iOS targets, the
-same architectural boundaries apply.
+## Cross-compilation and mobile packages {#sec-mobile-build}
 
-## Touch, screens and lifecycle {#sec-mobile-device}
+A mobile build cross-compiles on your development machine for another operating system and
+processor. Android builds use the Android SDK, a matching NDK and Gradle; iOS builds use
+macOS, Xcode and Apple's toolchain.
 
-Mobile interfaces are driven by fingers on smaller screens that rotate and vary in pixel
-density. Give interactive controls comfortable touch targets, and do not rely on hover as the
-only way to reveal or trigger an action. Use layouts that adapt to portrait, landscape and
-system safe areas rather than assuming a resizable desktop window.
+Cross-compiling splits Qt into two roles. A **target kit** provides the Qt libraries packaged
+with the mobile app, while a **host kit** on your desktop machine runs build-time tools such
+as `moc`, `rcc`, the QML compilers and any custom code or asset generators. Because SDK, NDK
+and kit paths differ from one machine to another, local cross-compilation presets belong in
+`CMakeUserPresets.json` rather than in the repository's shared `CMakePresets.json`.
 
-Mobile operating systems also manage application lifetime differently. The system can suspend
-or terminate an application while it is in the background without going through a desktop quit
-flow. Save user work after meaningful edits rather than waiting for shutdown, and store files
-in locations returned by `QStandardPaths` so data stays inside the application's sandbox.
+Mobile platforms also package and identify applications differently from desktop executables.
+On Android, CMake compiles the application into a shared library that Qt's activity loads
+inside an APK or Android App Bundle; on iOS, it builds an application bundle configured
+through `Info.plist`. Give the package an explicit reverse-domain identifier, display name and
+version rather than shipping toolchain defaults. Sketchbook reuses the same project metadata
+it applies on desktop:
 
-## Toolchains and device testing {#sec-mobile-build}
+::: {.snippet source="src/CMakeLists.txt"}
 
-A mobile build cross-compiles the application with the target platform's native toolchain and a
-matching Qt kit. Android builds require the Android SDK and NDK; iOS builds require macOS,
-Xcode and Apple's toolchain. Once the kit and toolchain are installed, CMake configures and
-packages the application for that target.
+```cmake
+if(ANDROID)
+    set_target_properties(app PROPERTIES
+        QT_ANDROID_PACKAGE_NAME "${APP_BUNDLE_ID}"
+        QT_ANDROID_APP_NAME "${APP_DISPLAY_NAME}"
+        QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+    )
+endif()
+```
 
-Emulators and simulators are convenient for everyday iteration, but test on physical devices
-before shipping. Touch responsiveness, graphics drivers, memory pressure and background
-suspension often behave differently on real hardware.
+:::
+
+Launcher icons follow platform conventions too. Android uses **adaptive icons** built from
+separate background and foreground layers so launchers can mask and tint them consistently.
+Sketchbook generates those layers from `app.svg` at build time and attaches them with
+`QT_ANDROID_PACKAGE_SOURCE_DIR` and `QT_ANDROID_APP_ICON`, letting Qt continue to generate the
+manifest rather than maintaining a copied manifest template by hand.
 
 ::: {.more}
-**Read more:** [Qt mobile development](https://doc.qt.io/qt-6/mobiledevelopment.html).
+**Template:** `src/CMakeLists.txt`, `cmake/Packaging.cmake`
+
+**Read more:** [Qt for Android](https://doc.qt.io/qt-6/android-getting-started.html) and
+[Qt for iOS](https://doc.qt.io/qt-6/ios.html).
+:::
+
+## Multi-touch and compact screens {#sec-mobile-device}
+
+A mouse provides one fine pointer and a hover state; a touchscreen reports fingers with
+physical width, no hover and several contact points at once. Give interactive controls
+comfortable touch targets, and make sure controls look interactive without relying on hover to
+reveal them.
+
+For simple controls, Qt Quick translates a single finger into mouse events so standard buttons
+and menus keep working. Custom surfaces that combine single-finger actions with multi-finger
+gestures need explicit touch handling. On Sketchbook's canvas, one finger draws while two
+fingers pan and zoom: the stroke item handles touch events directly and cancels an unfinished
+stroke as soon as a second finger touches the window, releasing the touch grab so
+`PinchHandler` can take over cleanly. Because multi-finger interaction is easy to overlook on a
+desktop workstation, Qt Test can simulate multi-finger touch sequences in automated tests.
+
+Smaller screens, rotation and system safe areas also leave less room for side-by-side
+controls. Define deliberate layout breakpoints rather than scattering ad-hoc width checks.
+Sketchbook uses a shared `Theme.compactWidth` threshold to collapse secondary header actions
+into an overflow menu and swaps wide inline controls for compact popups when horizontal space
+is tight.
+
+::: {.more}
+**Template:** `src/Canvas/StrokeItem.cpp`, `src/Main.qml`, `tests/Canvas/tst_CanvasPage.cpp`
+
+**Read more:** [Qt Quick input handlers](https://doc.qt.io/qt-6/qtquickhandlers-index.html) and
+[Qt mobile development](https://doc.qt.io/qt-6/mobiledevelopment.html).
+:::
+
+## Lifecycle, sandboxing and device testing {#sec-mobile-files}
+
+Mobile operating systems manage application lifetime aggressively. The system can suspend or
+terminate a backgrounded app at any time to reclaim resources, without going through a desktop
+quit flow. Save user work after meaningful edits rather than waiting for application exit.
+
+Each mobile app also runs inside an isolated file sandbox. `QStandardPaths` gives the
+application its own writable directories, and neither the user nor other apps can browse those
+private folders directly. Features that open a directory on desktop, such as viewing log
+folders or a directory of third-party license files, need a file-oriented flow on mobile:
+present the content inside the app or share a single file with an explicit MIME type so the
+system can route it to an appropriate viewer.
+
+Emulators and simulators shorten everyday UI iteration, while physical devices verify what
+simulation misses: real finger gestures, graphics drivers, background suspension and actual
+frame pacing. Measure performance in a release build rather than an unoptimized debug build,
+and inspect runtime diagnostics through the platform log (such as `adb logcat` on Android,
+where Qt writes its logging output).
+
+::: {.more}
+**Template:** `src/AppController.cpp`, `src/ApplicationRuntime.cpp`
+
+**Read more:** [`QStandardPaths`](https://doc.qt.io/qt-6/qstandardpaths.html) and
+[`QDesktopServices`](https://doc.qt.io/qt-6/qdesktopservices.html).
 :::
 
 ## Runtime permissions {#sec-permissions}
 
-Mobile platforms restrict access to device capabilities and user data such as the camera,
-microphone, photos or location. Using them takes two steps: declare the permission in the
-platform metadata (`AndroidManifest.xml` on Android, `Info.plist` with a usage description on
-iOS) and request access at runtime when a feature needs it.
+Mobile platforms restrict access to device capabilities and personal data such as the camera,
+microphone, photos or location. Using a protected capability takes two steps: declare the
+permission in platform metadata (`AndroidManifest.xml` on Android, `Info.plist` with a usage
+description on iOS) and request access at runtime when a feature needs it.
 
-Ask at the moment the user chooses the feature, such as opening a scanner, rather than on
+Ask at the moment the user chooses the feature, such as opening a scanner, rather than at
 first launch when the reason is unclear. Explain what the feature does with that access, and
-keep the rest of the application usable when the user declines. Qt's permission APIs provide a
+keep the rest of the application usable if the user declines. Qt's permission APIs provide a
 common C++ and QML interface for checking and requesting supported permissions across
 platforms.
 
