@@ -10,7 +10,7 @@ include_guard(GLOBAL)
 include(GNUInstallDirs)
 
 function(app_set_icon target icon)
-    if(NOT APPLE AND NOT WIN32)
+    if(NOT APPLE AND NOT WIN32 AND NOT ANDROID)
         return()
     endif()
 
@@ -44,6 +44,22 @@ function(app_set_icon target icon)
             VERBATIM
         )
         set_target_properties(${target} PROPERTIES MACOSX_BUNDLE_ICON_FILE app.icns)
+    elseif(ANDROID)
+        # The generated res/ joins the package's resources; Qt's manifest names the icon.
+        set(packageSource "${CMAKE_CURRENT_BINARY_DIR}/android")
+        set(appIcon "${packageSource}/res/mipmap-anydpi/ic_launcher.xml")
+        add_custom_command(
+            OUTPUT "${appIcon}"
+            COMMAND "${generator}" "${icon}" "${packageSource}/res"
+            DEPENDS "${generator}" "${icon}"
+            VERBATIM
+        )
+        add_custom_target(${target}_icon DEPENDS "${appIcon}")
+        add_dependencies(${target} ${target}_icon)
+        set_target_properties(${target} PROPERTIES
+            QT_ANDROID_PACKAGE_SOURCE_DIR "${packageSource}"
+            QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
+        )
     else()
         set(appIcon "${CMAKE_CURRENT_BINARY_DIR}/app.ico")
         add_custom_command(
