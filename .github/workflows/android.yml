@@ -1,0 +1,133 @@
+name: Android
+
+# Builds the Android APK and App Bundle on Linux, with Qt built by vcpkg for the device and for
+# the host (Qt's build tools and app_icon_generator). The first run builds Qt for hours; later
+# runs reuse the vcpkg binary cache, shared by CI and release builds.
+#
+# With package set, the packages are signed when the repository has these secrets, and uploaded:
+#   ANDROID_KEYSTORE_BASE64     the upload keystore, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD   its store password
+#   ANDROID_KEY_ALIAS           the key's alias
+#   ANDROID_KEY_PASSWORD        the key's password
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Sign when the keystore secrets exist, and upload the packages
+        type: boolean
+        default: false
+
+env:
+  VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
+  # Qt for Android is built with this NDK; vcpkg's Qt uses the same one.
+  ANDROID_NDK_VERSION: "30.0.16248370"
+  ANDROID_PLATFORM_VERSION: "android-37"
+
+jobs:
+  android:
+    name: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ inputs.package && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: lukka/get-cmake@latest
+
+      # Two Qt builds, for the host and the device, need more disk than the runner leaves free.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+
+      # The host Qt needs the same packages as the Linux release build.
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 autoconf autoconf-archive automake libtool pkg-config \
+            '^libxcb.*-dev' libx11-xcb-dev libxrender-dev libxi-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libgl1-mesa-dev libegl1-mesa-dev libwayland-dev \
+            libfontconfig1-dev libdbus-1-dev
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the Android NDK and platform
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" "platforms;$ANDROID_PLATFORM_VERSION"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+
+      - name: Key the vcpkg cache on the pinned vcpkg commit
+        id: vcpkg
+        run: echo "commit=$(git rev-parse HEAD:external/vcpkg)" >> "$GITHUB_OUTPUT"
+
+      # The Linux release build already caches the host Qt; start from it on the first run.
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: .vcpkg-cache
+          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}
+          restore-keys: |
+            android-vcpkg-
+            release-vcpkg-ubuntu-24.04-
+
+      - name: Build app_icon_generator for the host
+        id: host
+        run: |
+          cmake --preset release -DAPP_USE_VCPKG_QT=ON -DBUILD_TESTING=OFF
+          cmake --build --preset release --target app_icon_generator
+
+      - name: Prepare signing
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/upload.keystore"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          {
+            echo "QT_ANDROID_KEYSTORE_PATH=$keystore"
+            echo "QT_ANDROID_KEYSTORE_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "QT_ANDROID_KEYSTORE_STORE_PASS=$ANDROID_KEYSTORE_PASSWORD"
+            echo "QT_ANDROID_KEYSTORE_KEY_PASS=$ANDROID_KEY_PASSWORD"
+            echo "APP_ANDROID_SIGN=ON"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure Qt from vcpkg and build the packages
+        id: build
+        run: |
+          cmake --preset android -DAPP_USE_VCPKG_QT=ON \
+            -DQT_ANDROID_SIGN_APK="${APP_ANDROID_SIGN:-OFF}" \
+            -DQT_ANDROID_SIGN_AAB="${APP_ANDROID_SIGN:-OFF}"
+          cmake --build --preset android
+
+      - name: Print vcpkg error logs
+        if: failure() && (steps.host.outcome == 'failure' || steps.build.outcome == 'failure')
+        run: python cmake/vcpkg/print_error_logs.py build/vcpkg-buildtrees
+
+      - uses: actions/upload-artifact@v7
+        if: inputs.package
+        with:
+          name: release-package-android
+          path: |
+            build/android/src/android-build/build/outputs/apk/release/*.apk
+            build/android/src/android-build/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      # Unstripped, so crashes reported from the stripped package can be symbolicated.
+      - uses: actions/upload-artifact@v7
+        if: inputs.package
+        with:
+          name: release-symbols-android-${{ github.sha }}
+          path: build/android/src/lib*_arm64-v8a.so
+          if-no-files-found: error
+
+      # Saved even when a step fails, so the hours spent building Qt are not lost.
+      - uses: actions/cache/save@v6
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .vcpkg-cache
+          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}

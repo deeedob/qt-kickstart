@@ -115,3 +115,9 @@ jobs:
         with:
           path: .vcpkg-cache
           key: release-vcpkg-${{ matrix.os }}-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}
+
+  android:
+    uses: ./.github/workflows/android.yml
+    with:
+      package: true
+    secrets: inherit
