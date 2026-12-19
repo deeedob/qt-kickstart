@@ -51,15 +51,21 @@ class AppController : public QObject
     Q_PROPERTY(App::RuntimeInfo runtimeInfo READ runtimeInfo CONSTANT FINAL)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged FINAL)
     Q_PROPERTY(bool darkTheme READ darkTheme WRITE setDarkTheme NOTIFY darkThemeChanged FINAL)
+    Q_PROPERTY(bool opensFolders READ opensFolders CONSTANT FINAL)
 
 public:
-    struct Directories
+    // What openLog() and openLicenses() show: folders, or single files where no file manager
+    // can browse the application's folders (Android). A resource path (":/...") is copied to
+    // `exports` first, because other applications cannot read resources.
+    struct Locations
     {
-        QDir logs;
-        QDir licenses;
+        QString log;
+        QString licenses;
+        QDir exports;
+        bool folders = true;
     };
 
-    explicit AppController(Directories directories, QSettings &settings,
+    explicit AppController(Locations locations, QSettings &settings,
         Notify::NotificationManager &notifications, QObject *parent = nullptr);
     ~AppController() override;
 
@@ -67,21 +73,22 @@ public:
     [[nodiscard]] RuntimeInfo runtimeInfo() const;
     [[nodiscard]] QString language() const;
     [[nodiscard]] bool darkTheme() const;
+    [[nodiscard]] bool opensFolders() const;
     // Loads the embedded translation for an ISO 639 language code, e.g. "en" or "de".
     void setLanguage(const QString &language);
     void setDarkTheme(bool darkTheme);
 
-    Q_INVOKABLE void openLogDirectory() const;
-    Q_INVOKABLE void openLicensesDirectory() const;
+    Q_INVOKABLE void openLog() const;
+    Q_INVOKABLE void openLicenses() const;
 
 Q_SIGNALS:
     void languageChanged();
     void darkThemeChanged();
 
 private:
-    void openDirectory(const QDir &directory) const;
+    void open(const QString &path) const;
 
-    Directories m_directories;
+    Locations m_locations;
     RuntimeInfo m_runtimeInfo;
     QString m_language;
     bool m_darkTheme = false;

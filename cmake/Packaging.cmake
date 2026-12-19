@@ -95,6 +95,29 @@ function(app_copy_notices target)
     endforeach()
     add_custom_target(${target}_notices ${commands} DEPENDS ${files} VERBATIM)
     add_dependencies(${target} ${target}_notices)
+
+    # An Android package has no folder that another app could open, so every notice is
+    # embedded as one text, as :/licenses.txt.
+    if(ANDROID)
+        set(text "")
+        foreach(notice IN LISTS notices)
+            string(REPLACE "|" ";" parts "${notice}")
+            list(GET parts 0 name)
+            list(GET parts 1 file)
+            file(READ "${file}" content)
+            string(APPEND text "==== ${name} ====\n\n${content}\n\n")
+        endforeach()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${files})
+        set(directory "${CMAKE_CURRENT_BINARY_DIR}/${target}_licenses")
+        file(WRITE "${directory}/licenses.txt.new" "${text}")
+        file(COPY_FILE "${directory}/licenses.txt.new" "${directory}/licenses.txt"
+            ONLY_IF_DIFFERENT)
+        qt_add_resources(${target} ${target}_licenses
+            PREFIX "/"
+            BASE "${directory}"
+            FILES "${directory}/licenses.txt"
+        )
+    endif()
 endfunction()
 
 # vcpkg installs each port's license as share/<port>/copyright.

@@ -16,6 +16,8 @@ public:
     LogSession(LogSession &&) = delete;
     LogSession &operator=(LogSession &&) = delete;
 
+    [[nodiscard]] QString fileName() const { return m_file.fileName(); }
+
 private:
     QFile m_file;
     QtMessageHandler m_previous = nullptr;

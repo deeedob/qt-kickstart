@@ -4,6 +4,7 @@
 #include <Notify/NotificationManager.hpp>
 
 #include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QLibraryInfo>
 #include <QtCore/QMetaProperty>
 #include <QtCore/QRegularExpression>
@@ -20,11 +21,12 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-App::AppController::Directories directories(const QTemporaryDir &dir)
+App::AppController::Locations locations(const QTemporaryDir &dir)
 {
     return {
-        .logs = QDir(dir.filePath("logs"_L1)),
-        .licenses = QDir(dir.path()),
+        .log = dir.filePath("logs"_L1),
+        .licenses = dir.path(),
+        .exports = QDir(dir.filePath("exports"_L1)),
     };
 }
 
@@ -35,7 +37,11 @@ class tst_AppController : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void init() { QTest::failOnWarning(); }
+    void init()
+    {
+        QTest::failOnWarning();
+        m_openedUrl.clear();
+    }
 
     void cleanup() { QDesktopServices::unsetUrlHandler("file"_L1); }
 
@@ -45,28 +51,67 @@ private Q_SLOTS:
         QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
         settings.setValue("theme/dark"_L1, false);
         App::Notify::NotificationManager notifications;
-        App::AppController controller(directories(dir), settings, notifications);
+        App::AppController controller(locations(dir), settings, notifications);
         QDesktopServices::setUrlHandler("file"_L1, this, "recordOpenedUrl");
 
-        controller.openLicensesDirectory();
+        controller.openLicenses();
 
         QCOMPARE(m_openedUrl, QUrl::fromLocalFile(dir.path()));
+        QVERIFY(controller.opensFolders());
     }
 
     void opensTheLogsDirectory()
     {
         QTemporaryDir dir;
-        const auto appDirectories = directories(dir);
-        QVERIFY(appDirectories.logs.mkpath("."_L1));
+        const auto appLocations = locations(dir);
+        QVERIFY(QDir().mkpath(appLocations.log));
         QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
         settings.setValue("theme/dark"_L1, false);
         App::Notify::NotificationManager notifications;
-        App::AppController controller(appDirectories, settings, notifications);
+        App::AppController controller(appLocations, settings, notifications);
         QDesktopServices::setUrlHandler("file"_L1, this, "recordOpenedUrl");
 
-        controller.openLogDirectory();
+        controller.openLog();
 
-        QCOMPARE(m_openedUrl, QUrl::fromLocalFile(appDirectories.logs.absolutePath()));
+        QCOMPARE(m_openedUrl, QUrl::fromLocalFile(appLocations.log));
+    }
+
+    // Android shows the licenses as one embedded text, which other apps cannot read in place.
+    void opensACopyOfAResource()
+    {
+        QTemporaryDir dir;
+        auto shown = locations(dir);
+        shown.licenses = u":/qt/qml/App/app.svg"_s;
+        shown.folders = false;
+        QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
+        App::Notify::NotificationManager notifications;
+        App::AppController controller(shown, settings, notifications);
+        QDesktopServices::setUrlHandler("file"_L1, this, "recordOpenedUrl");
+
+        controller.openLicenses();
+
+        const auto copy = shown.exports.filePath("app.svg"_L1);
+        QCOMPARE(m_openedUrl, QUrl::fromLocalFile(copy));
+        QFile copied(copy);
+        QFile resource(shown.licenses);
+        QVERIFY(copied.open(QIODevice::ReadOnly));
+        QVERIFY(resource.open(QIODevice::ReadOnly));
+        QCOMPARE(copied.readAll(), resource.readAll());
+        QVERIFY(!controller.opensFolders());
+    }
+
+    void missingLocationOpensNothing()
+    {
+        QTemporaryDir dir;
+        QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
+        App::Notify::NotificationManager notifications;
+        App::AppController controller(locations(dir), settings, notifications);
+        QDesktopServices::setUrlHandler("file"_L1, this, "recordOpenedUrl");
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"Cannot open .*logs"_s));
+
+        controller.openLog();
+
+        QVERIFY(m_openedUrl.isEmpty());
     }
 
     void missingTranslationIsLoggedAndRetained()
@@ -74,7 +119,7 @@ private Q_SLOTS:
         QTemporaryDir dir;
         QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
         App::Notify::NotificationManager notifications;
-        App::AppController controller(directories(dir), settings, notifications);
+        App::AppController controller(locations(dir), settings, notifications);
         const auto initialLanguage = controller.language();
         QTest::ignoreMessage(QtWarningMsg,
             QRegularExpression(u"No translation for language.*unsupported"_s));
@@ -98,7 +143,7 @@ private Q_SLOTS:
         QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
         settings.setValue("theme/dark"_L1, false);
         App::Notify::NotificationManager notifications;
-        App::AppController controller(directories(dir), settings, notifications);
+        App::AppController controller(locations(dir), settings, notifications);
 
         controller.setDarkTheme(true);
 
@@ -111,7 +156,7 @@ private Q_SLOTS:
         QTemporaryDir dir;
         QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
         App::Notify::NotificationManager notifications;
-        App::AppController controller(directories(dir), settings, notifications);
+        App::AppController controller(locations(dir), settings, notifications);
 
         const auto details = controller.buildDetails();
         QVERIFY(!details.gitSha().isEmpty());
@@ -142,7 +187,7 @@ private Q_SLOTS:
         QTemporaryDir dir;
         QSettings settings(dir.filePath("settings.ini"_L1), QSettings::IniFormat);
         App::Notify::NotificationManager notifications;
-        App::AppController controller(directories(dir), settings, notifications);
+        App::AppController controller(locations(dir), settings, notifications);
         QQmlEngine engine;
         engine.setExternalSingletonInstance("App"_L1, "AppController"_L1, &controller);
         QQmlComponent component(&engine);

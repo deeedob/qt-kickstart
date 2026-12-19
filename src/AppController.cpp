@@ -6,8 +6,12 @@
 #include <App/Gen/BuildInfo.hpp>
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QLocale>
 #include <QtCore/QLoggingCategory>
+#include <QtCore/QSaveFile>
 #include <QtCore/QSettings>
 #include <QtCore/QSysInfo>
 #include <QtCore/QTranslator>
@@ -15,6 +19,11 @@
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QStyleHints>
+
+#ifdef Q_OS_ANDROID
+#  include <QtCore/QJniObject>
+#  include <QtCore/qcoreapplication_platform.h>
+#endif
 
 #include <utility>
 
@@ -41,12 +50,61 @@ namespace {
         return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
     }
 
+    bool exportResource(const QString &resource, const QString &target)
+    {
+        QFile source(resource);
+        if (!source.open(QIODevice::ReadOnly)) {
+            qCWarning(lcApp) << "Cannot read" << resource << source.errorString();
+            return false;
+        }
+        QDir().mkpath(QFileInfo(target).absolutePath());
+        QSaveFile file(target);
+        if (!file.open(QIODevice::WriteOnly) || file.write(source.readAll()) < 0
+            || !file.commit()) {
+            qCWarning(lcApp) << "Cannot write" << target << file.errorString();
+            return false;
+        }
+        return true;
+    }
+
+#ifdef Q_OS_ANDROID
+    // QDesktopServices hands Android a content:// URI without a MIME type, so Android offers
+    // every app that takes arbitrary content instead of text viewers. Every file opened here is
+    // text: set the type, through the FileProvider that Qt's Android template declares.
+    bool openTextOnAndroid(const QString &path)
+    {
+        const QJniObject context = QNativeInterface::QAndroidApplication::context();
+        const auto authority = context.callMethod<jstring>("getPackageName").toString()
+            + ".qtprovider"_L1;
+        const QJniObject file("java/io/File", "(Ljava/lang/String;)V",
+            QJniObject::fromString(path).object<jstring>());
+        const auto uri = QJniObject::callStaticObjectMethod("androidx/core/content/FileProvider",
+            "getUriForFile",
+            "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+            context.object(), QJniObject::fromString(authority).object<jstring>(), file.object());
+        // QJniObject logs and clears Java exceptions; getUriForFile() throws for a path outside
+        // the provider's roots, which leaves the URI invalid.
+        if (!uri.isValid())
+            return false;
+        QJniObject intent("android/content/Intent", "(Ljava/lang/String;)V",
+            QJniObject::fromString("android.intent.action.VIEW"_L1).object<jstring>());
+        intent.callObjectMethod("setDataAndType",
+            "(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;", uri.object(),
+            QJniObject::fromString("text/plain"_L1).object<jstring>());
+        constexpr jint grantRead = 0x1; // Intent.FLAG_GRANT_READ_URI_PERMISSION
+        constexpr jint newTask = 0x10'00'00'00; // Intent.FLAG_ACTIVITY_NEW_TASK
+        intent.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", grantRead | newTask);
+        context.callMethod<void>("startActivity", "(Landroid/content/Intent;)V", intent.object());
+        return true;
+    }
+#endif
+
 } // namespace
 
-AppController::AppController(Directories directories, QSettings &settings,
+AppController::AppController(Locations locations, QSettings &settings,
     Notify::NotificationManager &notifications, QObject *parent)
     : QObject(parent)
-    , m_directories(std::move(directories))
+    , m_locations(std::move(locations))
     , m_darkTheme(settings.contains("theme/dark"_L1)
               ? settings.value("theme/dark"_L1).toBool()
               : systemUsesDarkTheme())
@@ -118,25 +176,40 @@ void AppController::setDarkTheme(bool darkTheme)
     Q_EMIT darkThemeChanged();
 }
 
-void AppController::openLogDirectory() const
+bool AppController::opensFolders() const
 {
-    openDirectory(m_directories.logs);
+    return m_locations.folders;
 }
 
-void AppController::openLicensesDirectory() const
+void AppController::openLog() const
 {
-    openDirectory(m_directories.licenses);
+    open(m_locations.log);
 }
 
-void AppController::openDirectory(const QDir &directory) const
+void AppController::openLicenses() const
 {
-    if (!directory.exists()) {
-        qCWarning(lcApp) << "Directory does not exist" << directory.absolutePath();
+    open(m_locations.licenses);
+}
+
+void AppController::open(const QString &path) const
+{
+    if (!QFileInfo::exists(path)) {
+        qCWarning(lcApp) << "Cannot open" << path << "because it does not exist";
         return;
     }
-    const auto path = directory.absolutePath();
-    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
-        qCWarning(lcApp) << "Could not open directory" << path;
+    auto local = path;
+    if (path.startsWith(":/"_L1)) {
+        local = m_locations.exports.filePath(QFileInfo(path).fileName());
+        if (!exportResource(path, local))
+            return;
+    }
+#ifdef Q_OS_ANDROID
+    const bool opened = openTextOnAndroid(local);
+#else
+    const bool opened = QDesktopServices::openUrl(QUrl::fromLocalFile(local));
+#endif
+    if (!opened)
+        qCWarning(lcApp) << "Could not open" << local;
 }
 
 } // namespace App

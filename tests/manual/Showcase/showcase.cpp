@@ -69,8 +69,11 @@ int main(int argc, char **argv)
     QSettings settings(temporary.filePath("settings.ini"_L1), QSettings::IniFormat);
     settings.setValue("theme/dark"_L1, false);
     App::Notify::NotificationManager notifications;
-    App::AppController controller({ QDir(temporary.path()), QDir(temporary.path()) }, settings,
-        notifications);
+    App::AppController controller(
+        { .log = temporary.path(),
+            .licenses = temporary.path(),
+            .exports = QDir(temporary.path()) },
+        settings, notifications);
     controller.setLanguage("en"_L1);
     App::Sketchbook::SketchStorage storage(temporary.filePath("sketches"_L1));
     App::Canvas::CanvasStore canvas;

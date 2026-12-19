@@ -18,6 +18,8 @@
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlEngine>
 
+#include <utility>
+
 using namespace Qt::StringLiterals;
 
 Q_STATIC_LOGGING_CATEGORY(lcRuntime, "app.runtime")
@@ -73,9 +75,19 @@ ApplicationRuntime::ApplicationRuntime(const Configuration &configuration)
     QDir().mkpath(locations.settings.absolutePath());
     m_settings = std::make_unique<QSettings>(locations.settings.absoluteFilePath(),
         QSettings::IniFormat);
-    m_controller = std::make_unique<AppController>(
-        AppController::Directories{ .logs = locations.logs, .licenses = locations.licenses },
-        *m_settings, *m_notifications);
+#ifdef Q_OS_ANDROID
+    // No file manager can browse an Android application's folders: open single files instead.
+    // The build embeds every license as one text, see app_copy_notices().
+    AppController::Locations shown{ .log = m_logging->fileName(),
+        .licenses = u":/licenses.txt"_s,
+        .exports = locations.data,
+        .folders = false };
+#else
+    AppController::Locations shown{ .log = locations.logs.absolutePath(),
+        .licenses = locations.licenses.absolutePath(),
+        .exports = locations.data };
+#endif
+    m_controller = std::make_unique<AppController>(std::move(shown), *m_settings, *m_notifications);
 
     m_engine = std::make_unique<QQmlApplicationEngine>();
 }

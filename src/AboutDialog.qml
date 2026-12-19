@@ -166,20 +166,21 @@ Dialog {
 
                 Button {
                     Layout.fillWidth: true
-                    text: qsTr("Open log folder")
-                    onClicked: AppController.openLogDirectory()
+                    text: AppController.opensFolders ? qsTr("Open log folder") : qsTr("Open log")
+                    onClicked: AppController.openLog()
                 }
                 Button {
                     Layout.fillWidth: true
-                    text: qsTr("Open licenses folder")
-                    onClicked: AppController.openLicensesDirectory()
+                    text: AppController.opensFolders ? qsTr("Open licenses folder") : qsTr(
+                                                           "Open licenses")
+                    onClicked: AppController.openLicenses()
                 }
             }
 
             Label {
                 Layout.fillWidth: true
                 text: qsTr(
-                          "Built with Qt, used under the LGPL version 3. The licenses of all third-party components ship with the application, in its licenses folder.")
+                          "Built with Qt, used under the LGPL version 3. The licenses of all third-party components ship with the application.")
                 font.pixelSize: 12
                 color: Theme.mutedText
                 wrapMode: Text.Wrap
