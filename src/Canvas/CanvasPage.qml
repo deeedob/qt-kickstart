@@ -168,6 +168,7 @@ Page {
         Rectangle {
             id: paper
 
+            objectName: "paper"
             width: root.store.pageWidth
             height: root.store.pageHeight
             scale: root.zoom
@@ -243,8 +244,9 @@ Page {
             target: null
             onScaleChanged: delta => root.zoomBy(delta, centroid.position)
             // A trackpad pinch only zooms; its first delta is the whole pointer position (Qt 6.13).
+            // A touchscreen pinch averages several points, so its centroid has no device.
             onTranslationChanged: delta => {
-                if (centroid.device.type === PointerDevice.TouchScreen)
+                if (centroid.device?.type !== PointerDevice.TouchPad)
                     root.scrollTo(viewport.contentX - delta.x, viewport.contentY - delta.y);
             }
         }

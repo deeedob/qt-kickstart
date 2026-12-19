@@ -204,6 +204,87 @@ private Q_SLOTS:
         QCOMPARE_LT(page.zoom(), 1.0);
     }
 
+    // The second finger lands beside the paper, where StrokeItem never sees it.
+    void pinchStartingOffThePaperDoesNotDraw()
+    {
+        Page page;
+        QVERIFY(load(page));
+        QTRY_COMPARE(page.zoom(), page.root->property("fitZoom").toDouble());
+        auto *paper = page.root->findChild<QQuickItem *>(u"paper"_s);
+        QVERIFY(paper);
+        const double paperRight = paper->mapToItem(page.viewport, { paper->width(), 0 }).x();
+        QVERIFY2(paperRight + 40 < page.viewport->width(), "the test needs room beside the paper");
+        const std::unique_ptr<QPointingDevice> touchscreen{ QTest::createTouchDevice() };
+
+        QPoint onPaper = page.viewport->mapToScene({ paperRight - 120, 250 }).toPoint();
+        QPoint offPaper = page.viewport->mapToScene({ paperRight + 30, 250 }).toPoint();
+        QTest::touchEvent(&page.view, touchscreen.get()).press(0, onPaper);
+        onPaper -= QPoint(10, 0);
+        QTest::touchEvent(&page.view, touchscreen.get()).move(0, onPaper);
+        QTest::touchEvent(&page.view, touchscreen.get()).stationary(0).press(1, offPaper);
+        for (int step = 0; step < 15; ++step) {
+            onPaper -= QPoint(8, 0);
+            offPaper += QPoint(2, 0);
+            QTest::touchEvent(&page.view, touchscreen.get()).move(0, onPaper).move(1, offPaper);
+        }
+        QTest::touchEvent(&page.view, touchscreen.get()).stationary(0).release(1, offPaper);
+        // The finger left on the paper after the pinch must not start drawing either.
+        for (int step = 0; step < 5; ++step) {
+            onPaper += QPoint(0, 15);
+            QTest::touchEvent(&page.view, touchscreen.get()).move(0, onPaper);
+        }
+        QTest::touchEvent(&page.view, touchscreen.get()).release(0, onPaper);
+
+        QCOMPARE(page.store.strokeCount(), 0);
+        QCOMPARE_GT(page.zoom(), page.root->property("fitZoom").toDouble() * 1.2);
+    }
+
+    void twoFingerDragOnTouchscreenScrolls()
+    {
+        Page page;
+        QVERIFY(load(page));
+        QVERIFY(page.root->setProperty("manualZoom", 2.0));
+        const auto start = page.scroll();
+        const std::unique_ptr<QPointingDevice> touchscreen{ QTest::createTouchDevice() };
+
+        QPoint first = page.viewport->mapToScene({ 400, 400 }).toPoint();
+        QPoint second = page.viewport->mapToScene({ 500, 400 }).toPoint();
+        // Fingers land one after the other, as on a real touchscreen.
+        QTest::touchEvent(&page.view, touchscreen.get()).press(0, first);
+        QTest::touchEvent(&page.view, touchscreen.get()).stationary(0).press(1, second);
+        for (int step = 0; step < 15; ++step) {
+            first -= QPoint(10, 10);
+            second -= QPoint(10, 10);
+            QTest::touchEvent(&page.view, touchscreen.get()).move(0, first).move(1, second);
+        }
+        QTest::touchEvent(&page.view, touchscreen.get()).release(0, first).release(1, second);
+
+        QCOMPARE_GT(page.scroll().x(), start.x() + 50);
+        QCOMPARE_GT(page.scroll().y(), start.y() + 50);
+    }
+
+    void spreadingTwoFingersOnThePaperZooms()
+    {
+        Page page;
+        QVERIFY(load(page));
+        QVERIFY(page.root->setProperty("manualZoom", 1.0));
+        const std::unique_ptr<QPointingDevice> touchscreen{ QTest::createTouchDevice() };
+
+        QPoint first = page.viewport->mapToScene({ 300, 250 }).toPoint();
+        QPoint second = page.viewport->mapToScene({ 340, 250 }).toPoint();
+        QTest::touchEvent(&page.view, touchscreen.get()).press(0, first);
+        QTest::touchEvent(&page.view, touchscreen.get()).stationary(0).press(1, second);
+        for (int step = 0; step < 15; ++step) {
+            first -= QPoint(8, 0);
+            second += QPoint(8, 0);
+            QTest::touchEvent(&page.view, touchscreen.get()).move(0, first).move(1, second);
+        }
+        QTest::touchEvent(&page.view, touchscreen.get()).release(0, first).release(1, second);
+
+        QCOMPARE_GT(page.zoom(), 1.5);
+        QCOMPARE(page.store.strokeCount(), 0);
+    }
+
     void fitPageUsesTheReportedZoom()
     {
         Page page;

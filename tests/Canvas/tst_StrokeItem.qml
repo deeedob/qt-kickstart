@@ -89,6 +89,35 @@ TestCase {
         verify(finishedSpy.signalArguments[0][0].length > 2);
     }
 
+    function test_fingerDrawsInsteadOfScrolling(): void {
+        const flickable = createTemporaryObject(scrollableComponent, testCase);
+        finishedSpy.target = flickable.item;
+        const touch = touchEvent(flickable);
+
+        touch.press(0, flickable, 100, 150).commit();
+        for (let y = 140; y >= 20; y -= 20)
+            touch.move(0, flickable, 100, y).commit();
+        touch.release(0, flickable, 100, 20).commit();
+
+        compare(flickable.contentY, 0);
+        compare(finishedSpy.count, 1);
+        verify(finishedSpy.signalArguments[0][0].length > 2);
+    }
+
+    function test_secondFingerDropsTheStroke(): void {
+        const item = createTemporaryObject(itemComponent, testCase);
+        finishedSpy.target = item;
+        const touch = touchEvent(item);
+
+        touch.press(0, item, 20, 20).commit();
+        touch.move(0, item, 40, 40).commit();
+        touch.stationary(0).press(1, item, 120, 120).commit();
+        touch.move(0, item, 30, 30).move(1, item, 140, 140).commit();
+        touch.release(0, item, 30, 30).release(1, item, 140, 140).commit();
+
+        compare(finishedSpy.count, 0);
+    }
+
     function test_clickReportsOnePoint(): void {
         const item = createTemporaryObject(itemComponent, testCase);
         finishedSpy.target = item;
