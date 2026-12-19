@@ -71,7 +71,9 @@ external/vcpkg/       vcpkg as a git submodule: never edit
 
 - Namespaces: `App::<Feature>` in `src/`, the library's name in `libs/` (`<Name>::`). File-local
   helpers go into an unnamed namespace. No `using namespace` at file scope in headers.
-- One class per file, named after it. `.h` for public headers of `libs/`, `.hpp` for the rest.
+- Name a file after the class or topic it holds. Helpers, small types and functions that serve it
+  share its file; split one out once other code depends on it or the file stops reading as one
+  topic. `.h` for public headers of `libs/`, `.hpp` for the rest.
   Include Qt by module: `#include <QtCore/QObject>`.
 - Include a type's header when the declaration needs its definition. Otherwise forward-declare
   Qt types with `QT_FORWARD_DECLARE_CLASS`; define special members that destroy owning pointers
@@ -133,6 +135,10 @@ external/vcpkg/       vcpkg as a git submodule: never edit
 - Fail each test on unexpected warnings: call `QTest::failOnWarning()` in C++ `init()` or
   `failOnWarning(/.?/)` in QML `init()`. Declare an expected warning immediately before the
   operation that emits it with `QTest::ignoreMessage()` in C++ or `ignoreWarning()` in QML.
+- Feel and look (scrolling, gestures, animation, visual polish) are for the user to judge: build
+  and install, then ask them to try it and report back. Their feedback is quicker, cheaper and
+  more telling than scripted device runs. Never drive a device by script while the user may be
+  using it. Keep automated tests for behavior with a clear right answer.
 
 ## Adding things
 
