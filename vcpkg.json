@@ -22,6 +22,13 @@
           "platform": "linux"
         },
         {
+          "$comment": "Qt's deploy support packages Windows builds with windeployqt, which is a qtbase feature there.",
+          "name": "qtbase",
+          "default-features": false,
+          "features": ["windeployqt"],
+          "platform": "windows"
+        },
+        {
           "name": "qtdeclarative",
           "default-features": false
         },
