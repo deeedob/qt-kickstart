@@ -32,6 +32,11 @@ Page {
             Layout.fillHeight: true
             clip: true
             spacing: 2
+            // Rows are recycled rather than created while scrolling; they hold no state of their own.
+            reuseItems: true
+            // Whole pixels keep the text crisp while it moves and where it stops.
+            pixelAligned: true
+            maximumFlickVelocity: Theme.flickMaximumVelocity
             model: root.viewModel.model
 
             delegate: ItemDelegate {

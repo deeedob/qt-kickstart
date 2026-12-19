@@ -29,6 +29,8 @@ QtObject {
     readonly property int iconSize: 20
     // Below this window width, layouts switch to their phone arrangement.
     readonly property int compactWidth: 600
+    // Android's top fling speed. Qt's default of 2500 px/s cuts a fast swipe short.
+    readonly property real flickMaximumVelocity: 8000
     readonly property string fontFamily: interFont.name
 
     function icon(name: string): url {
