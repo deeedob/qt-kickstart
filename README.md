@@ -3,7 +3,7 @@
 <p align="center">Building a Qt Quick app is more than writing QML. Explore the architecture, practices and tools that take an application from idea to release.</p>
 
 <p align="center">
-  <img width="1086" alt="Sketchbook canvas with two drawn shapes" src="docs/images/canvas-light.png" />
+  <img width="1086" alt="Sketchbook canvas with a triangle and a rectangle" src="https://github.com/user-attachments/assets/317e53ad-baaa-48ea-90f7-dcb4f6be9521" />
 </p>
 
 <p align="center">
