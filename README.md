@@ -14,21 +14,18 @@
 </p>
 
 <p align="center">
-  <a href="https://deeedob.github.io/qt-kickstart/"><img src="docs/images/read-guide.svg" width="300" height="64" alt="Read the Qt Kickstart guide" /></a>
+  <a href="https://deeedob.github.io/qt-kickstart/"><img src="docs/images/read-guide.svg" width="222" height="64" alt="Read the Qt Kickstart guide" /></a>
 </p>
 
 Qt Kickstart brings together a guide and a template for building Qt Quick applications with C++. The guide explains the ideas behind the project, from organizing code and connecting C++ to QML to testing, CI and packaging. The template gives you a working application to explore and adapt.
 
 That application is **Sketchbook**, a small drawing app. It gives the guide a concrete example to work with and gives you a starting point for your own project.
 
-It also includes things many applications need, such as light and dark themes, translations and persistent settings.
-
-## Download
-
-Try Sketchbook before you build it: the latest release has ready-to-run packages for macOS, Windows, Linux and Android.
+It also includes things many applications need, such as light and dark themes, translations and persistent settings. Try Sketchbook with a release package for macOS, Windows, Linux or Android:
 
 <p align="center">
-  <a href="https://github.com/deeedob/qt-kickstart/releases/latest"><img src="docs/images/download.svg" width="340" height="64" alt="Download Sketchbook for macOS, Windows, Linux and Android" /></a>
+  <img src="docs/images/download.svg" width="200" height="64" alt="macOS, Windows, Linux and Android" /><br />
+  <a href="https://github.com/deeedob/qt-kickstart/releases/latest"><img src="https://img.shields.io/github/v/release/deeedob/qt-kickstart?label=Download&amp;style=for-the-badge&amp;labelColor=20212d&amp;color=676195" alt="Download the latest Sketchbook release" /></a>
 </p>
 
 ## Start here

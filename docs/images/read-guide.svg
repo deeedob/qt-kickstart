@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="300" height="64" viewBox="0 0 300 64" role="img" aria-label="Read the guide">
-  <rect x="1" y="1" width="298" height="62" rx="14" fill="#20212d" stroke="#676195"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="222" height="64" viewBox="0 0 222 64" role="img" aria-label="Read the guide">
+  <rect x="1" y="1" width="220" height="62" rx="14" fill="#20212d" stroke="#676195"/>
   <rect x="16" y="14" width="36" height="36" rx="9" fill="#373253"/>
   <path d="M34 25c-2-2-5-2-9-1v13c4-1 7-1 9 1m0-13c2-2 5-2 9-1v13c-4-1-7-1-9 1m0-13v13" fill="none" stroke="#d5ccff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="143" y="39" fill="#f5f4ff" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="650" text-anchor="middle">Read the guide</text>
-  <path d="M246 32h19m-7-7 7 7-7 7" fill="none" stroke="#c6bbff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="68" y="39" fill="#f5f4ff" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="650">Read the guide</text>
 </svg>
