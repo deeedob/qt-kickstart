@@ -63,15 +63,25 @@ jobs:
         id: vcpkg
         run: echo "commit=$(git rev-parse HEAD:external/vcpkg)" >> "$GITHUB_OUTPUT"
 
-      # The Linux release build already caches the host Qt; start from it on the first run.
+      # Each run saves under its own key, so a run that fails halfway cannot claim the key that
+      # a complete run would need. The Linux release build already caches the host Qt; the
+      # first run starts from it.
       - uses: actions/cache/restore@v6
-        id: cache
         with:
           path: .vcpkg-cache
-          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}
+          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}-${{ github.run_id }}
           restore-keys: |
+            android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}
             android-vcpkg-
             release-vcpkg-ubuntu-24.04-
+
+      # Qt's Android Gradle support downloads hundreds of files from Maven Central, which
+      # answers bursts from CI with 429. Kept downloads let a retry carry on where it stopped.
+      - uses: actions/cache/restore@v6
+        with:
+          path: build/vcpkg-downloads
+          key: android-downloads-${{ steps.vcpkg.outputs.commit }}-${{ github.run_id }}
+          restore-keys: android-downloads-
 
       - name: Build app_icon_generator for the host
         id: host
@@ -127,7 +137,13 @@ jobs:
 
       # Saved even when a step fails, so the hours spent building Qt are not lost.
       - uses: actions/cache/save@v6
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always()
         with:
           path: .vcpkg-cache
-          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}
+          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}-${{ github.run_id }}
+
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: build/vcpkg-downloads
+          key: android-downloads-${{ steps.vcpkg.outputs.commit }}-${{ github.run_id }}
