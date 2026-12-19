@@ -120,6 +120,7 @@ jobs:
             -DQT_ANDROID_SIGN_APK="${APP_ANDROID_SIGN:-OFF}" \
             -DQT_ANDROID_SIGN_AAB="${APP_ANDROID_SIGN:-OFF}"
           cmake --build --preset android
+          cmake --build --preset android-bundle
 
       - name: Print vcpkg error logs
         if: failure() && (steps.host.outcome == 'failure' || steps.build.outcome == 'failure')

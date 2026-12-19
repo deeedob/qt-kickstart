@@ -36,7 +36,8 @@
       "displayName": "Android APK and App Bundle (build app_icon_generator for the host first)",
       "steps": [
         { "type": "configure", "name": "android" },
-        { "type": "build", "name": "android" }
+        { "type": "build", "name": "android" },
+        { "type": "build", "name": "android-bundle" }
       ]
     }
   ],
@@ -91,7 +92,13 @@
     { "name": "dev", "configurePreset": "dev" },
     { "name": "asan", "configurePreset": "asan" },
     { "name": "release", "configurePreset": "release" },
-    { "name": "android", "configurePreset": "android", "targets": ["apk", "aab"] }
+    {
+      "name": "android",
+      "configurePreset": "android",
+      "$comment": "One package per build: apk and aab both run Gradle in the same directory.",
+      "targets": ["apk"]
+    },
+    { "name": "android-bundle", "configurePreset": "android", "targets": ["aab"] }
   ],
 
   "testPresets": [
