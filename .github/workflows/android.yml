@@ -28,6 +28,11 @@ jobs:
     name: android
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    # One Android build at a time: two at once drew 429s from Maven Central, and the second
+    # build reuses the caches the first one saves.
+    concurrency:
+      group: android-build
+      cancel-in-progress: false
     env:
       ANDROID_KEYSTORE_BASE64: ${{ inputs.package && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
     steps:
@@ -41,14 +46,14 @@ jobs:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
 
-      # The host Qt needs the same packages as the Linux release build.
+      # The host Qt needs the Linux release build's packages, and libltdl for libpq's libxcrypt.
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-14 autoconf autoconf-archive automake libtool pkg-config \
             '^libxcb.*-dev' libx11-xcb-dev libxrender-dev libxi-dev libxkbcommon-dev \
             libxkbcommon-x11-dev libgl1-mesa-dev libegl1-mesa-dev libwayland-dev \
-            libfontconfig1-dev libdbus-1-dev
+            libfontconfig1-dev libdbus-1-dev libltdl-dev
           echo "CXX=g++-14" >> "$GITHUB_ENV"
 
       - name: Install the Android NDK and platform
