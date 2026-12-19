@@ -99,7 +99,7 @@
       "name": "base",
       "hidden": true,
       "output": { "outputOnFailure": true },
-      "execution": { "noTestsAction": "error" },
+      "execution": { "noTestsAction": "error", "timeout": 300 },
       "environment": {
         "QT_QPA_PLATFORM": "offscreen",
         "QT_FORCE_STDERR_LOGGING": "1"
