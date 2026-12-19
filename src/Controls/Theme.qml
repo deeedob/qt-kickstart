@@ -27,6 +27,8 @@ QtObject {
     readonly property int radius: 8
     readonly property int controlHeight: 36
     readonly property int iconSize: 20
+    // Below this window width, layouts switch to their phone arrangement.
+    readonly property int compactWidth: 600
     readonly property string fontFamily: interFont.name
 
     function icon(name: string): url {

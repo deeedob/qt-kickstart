@@ -21,6 +21,7 @@ qt_add_qml_module(app_module
     URI App
     QML_FILES
         AboutDialog.qml
+        AppMenu.qml
         Main.qml
     SOURCES
         AppController.cpp AppController.hpp

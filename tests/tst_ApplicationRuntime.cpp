@@ -14,6 +14,7 @@
 #include <QtGui/QFont>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QGuiApplication>
+#include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
 #include <QtTest/QTest>
 
@@ -63,6 +64,35 @@ private Q_SLOTS:
         QVERIFY(window);
         QCOMPARE(window->objectName(), QString());
         QVERIFY(window->isVisible());
+    }
+
+    void narrowWindowCollectsHeaderActionsInAMenu()
+    {
+        App::ApplicationRuntime runtime;
+        QVERIFY(runtime.loadQml());
+        auto *window = qobject_cast<QQuickWindow *>(runtime.rootObject());
+        QVERIFY(window);
+        auto *menuButton = window->findChild<QQuickItem *>(u"appMenuButton"_s);
+        auto *languageButton = window->findChild<QQuickItem *>(u"languageButton"_s);
+        QVERIFY(menuButton);
+        QVERIFY(languageButton);
+        QVERIFY(!menuButton->isVisible());
+
+        window->resize(360, 640);
+
+        QTRY_VERIFY(menuButton->isVisible());
+        QVERIFY(!languageButton->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+            menuButton->mapToScene({ menuButton->width() / 2, menuButton->height() / 2 })
+                .toPoint());
+        auto *about = window->findChild<QQuickItem *>(u"aboutItem"_s);
+        QVERIFY(about);
+        QTRY_VERIFY(about->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+            about->mapToScene({ about->width() / 2, about->height() / 2 }).toPoint());
+        auto *dialog = window->findChild<QObject *>(u"aboutDialog"_s);
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("opened").toBool());
     }
 
     void usesTheConfiguredDirectories()

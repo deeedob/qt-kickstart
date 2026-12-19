@@ -79,7 +79,7 @@ Page {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: root.width < 600 ? Theme.spacing / 6 : Theme.spacing / 2
+                spacing: root.width < Theme.compactWidth ? Theme.spacing / 6 : Theme.spacing / 2
 
                 Repeater {
                     model: root.inks

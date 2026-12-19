@@ -24,6 +24,7 @@ T.ToolButton {
 
     contentItem: IconLabel {
         spacing: control.spacing
+        alignment: control.display === T.AbstractButton.IconOnly ? Qt.AlignCenter : Qt.AlignLeft
         display: control.display
         icon: control.icon
         text: control.text

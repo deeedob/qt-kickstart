@@ -38,6 +38,10 @@ ApplicationWindow {
     }
 
     header: ToolBar {
+        id: appBar
+
+        readonly property bool compact: window.width < Theme.compactWidth
+
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.spacing / 2
@@ -64,71 +68,79 @@ ApplicationWindow {
             }
 
             // demo:begin
-            Item {
-                id: sketchTitle
-
+            RowLayout {
                 Layout.fillWidth: true
-                implicitWidth: 180
-                implicitHeight: Theme.controlHeight
                 visible: stack.depth > 1
+                spacing: Theme.spacing
 
-                property bool editing: false
+                Item {
+                    id: sketchTitle
 
-                function focusEditor(): void {
-                    if (sketchTitle.editing) {
-                        sketchNameField.forceActiveFocus();
-                        sketchNameField.selectAll();
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 80
+                    implicitWidth: 180
+                    implicitHeight: Theme.controlHeight
+
+                    property bool editing: false
+
+                    function focusEditor(): void {
+                        if (sketchTitle.editing) {
+                            sketchNameField.forceActiveFocus();
+                            sketchNameField.selectAll();
+                        }
                     }
-                }
 
-                Label {
-                    anchors.fill: parent
-                    visible: !sketchTitle.editing
-                    text: window.sketchbook.openName
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-
-                    MouseArea {
+                    Label {
                         anchors.fill: parent
-                        onDoubleClicked: {
-                            sketchTitle.editing = true;
-                            sketchNameField.text = window.sketchbook.openName;
-                            Qt.callLater(sketchTitle.focusEditor);
+                        visible: !sketchTitle.editing
+                        text: window.sketchbook.openName
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onDoubleClicked: {
+                                sketchTitle.editing = true;
+                                sketchNameField.text = window.sketchbook.openName;
+                                Qt.callLater(sketchTitle.focusEditor);
+                            }
+                        }
+                    }
+
+                    TextField {
+                        id: sketchNameField
+
+                        anchors.fill: parent
+                        visible: sketchTitle.editing
+                        placeholderText: qsTr("Sketch name")
+                        onEditingFinished: {
+                            if (sketchTitle.editing)
+                                window.sketchbook.renameOpen(text);
+                            sketchTitle.editing = false;
+                        }
+                        Keys.onEscapePressed: {
+                            sketchTitle.editing = false;
+                            sketchNameField.focus = false;
                         }
                     }
                 }
 
-                TextField {
-                    id: sketchNameField
-
-                    anchors.fill: parent
-                    visible: sketchTitle.editing
-                    placeholderText: qsTr("Sketch name")
-                    onEditingFinished: {
-                        if (sketchTitle.editing)
-                            window.sketchbook.renameOpen(text);
-                        sketchTitle.editing = false;
-                    }
-                    Keys.onEscapePressed: {
-                        sketchTitle.editing = false;
-                        sketchNameField.focus = false;
-                    }
+                Label {
+                    objectName: "sketchCounts"
+                    Layout.maximumWidth: implicitWidth
+                    text: qsTr("%n stroke(s)", "", window.canvas.strokeCount) + " · " + qsTr("%n point(s)",
+                                                                                             "", window.canvas.pointCount)
+                    font.pixelSize: appBar.compact ? 12 : window.font.pixelSize
+                    color: Theme.mutedText
+                    elide: Text.ElideRight
                 }
             }
             // demo:end
 
-            // demo:begin
-            Label {
-                visible: stack.depth > 1
-                text: qsTr("%n stroke(s)", "", window.canvas.strokeCount) + " · " + qsTr("%n point(s)",
-                                                                                         "", window.canvas.pointCount)
-                color: Theme.mutedText
-            }
-            // demo:end
-
             ToolButton {
+                visible: !appBar.compact
                 icon.source: Theme.icon(AppController.darkTheme ? "sun" : "moon")
                 text: AppController.darkTheme ? qsTr("Switch to light theme") : qsTr(
                                                     "Switch to dark theme")
@@ -136,14 +148,21 @@ ApplicationWindow {
             }
 
             LanguageSelector {
+                visible: !appBar.compact
                 language: AppController.language
                 onLanguageSelected: language => AppController.language = language
             }
 
             ToolButton {
+                visible: !appBar.compact
                 icon.source: Theme.icon("info")
                 text: qsTr("About")
                 onClicked: about.open()
+            }
+
+            AppMenu {
+                visible: appBar.compact
+                onAboutRequested: about.open()
             }
         }
     }

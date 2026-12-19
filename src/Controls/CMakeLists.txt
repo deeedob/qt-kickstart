@@ -36,6 +36,7 @@ qt_add_qml_module(app_controls
         icons/arrow-left.svg
         icons/book-open.svg
         icons/copy.svg
+        icons/ellipsis-vertical.svg
         icons/eraser.svg
         icons/external-link.svg
         icons/info.svg

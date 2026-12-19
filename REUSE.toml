@@ -32,6 +32,7 @@ SPDX-License-Identifier = "ISC"
 [[annotations]]
 path = [
     "src/Controls/icons/arrow-left.svg",
+    "src/Controls/icons/ellipsis-vertical.svg",
     "src/Controls/icons/info.svg",
     "src/Controls/icons/plus.svg",
     "src/Controls/icons/trash.svg",
