@@ -73,10 +73,15 @@ if(APPLE)
     )
 endif()
 if(ANDROID)
+    # Google Play accepts an update only with a higher version code, so each version gets its
+    # own: MAJOR, MINOR and PATCH with three digits each.
+    math(EXPR _app_version_code
+        "${PROJECT_VERSION_MAJOR} * 1000000 + ${PROJECT_VERSION_MINOR} * 1000 + ${PROJECT_VERSION_PATCH}")
     set_target_properties(app PROPERTIES
         QT_ANDROID_PACKAGE_NAME "${APP_BUNDLE_ID}"
         QT_ANDROID_APP_NAME "${APP_DISPLAY_NAME}"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+        QT_ANDROID_VERSION_CODE "${_app_version_code}"
     )
 endif()
 

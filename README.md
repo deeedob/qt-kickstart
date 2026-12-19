@@ -56,6 +56,20 @@ cmake --build --preset dev -t run
 
 The first build with vcpkg takes longer because it builds Qt. Your choice of Qt source is saved in the build directory.
 
+### Android
+
+The Android build needs the Android SDK, NDK `30.0.16248370` (the one Qt 6.12 is built with) and JDK 17. Point these variables at them, and at Qt for Android with its matching desktop Qt, or add `-DAPP_USE_VCPKG_QT=ON` to let vcpkg build both:
+
+```sh
+export ANDROID_HOME=~/Android/sdk ANDROID_NDK_ROOT=~/Android/sdk/ndk/30.0.16248370
+export JAVA_HOME=/path/to/jdk-17
+export Qt6_ROOT_ANDROID=~/Qt/6.12.1/android_arm64_v8a QT_HOST_PATH=~/Qt/6.12.1/macos
+cmake --workflow --preset dev                          # builds the host's app_icon_generator
+cmake --workflow --preset android                      # APK and App Bundle in build/android
+```
+
+To sign, set `QT_ANDROID_KEYSTORE_PATH`, `QT_ANDROID_KEYSTORE_ALIAS`, `QT_ANDROID_KEYSTORE_STORE_PASS` and `QT_ANDROID_KEYSTORE_KEY_PASS`, and configure with `-DQT_ANDROID_SIGN_APK=ON -DQT_ANDROID_SIGN_AAB=ON`. The release workflow does this with the repository secrets named in `.github/workflows/android.yml`.
+
 ## Make it yours
 
 Use this repository as a GitHub template, then run:

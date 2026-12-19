@@ -5,3 +5,7 @@
 *.user
 .DS_Store
 __pycache__/
+
+# Signing keys stay outside version control; CI reads them from repository secrets.
+*.keystore
+*.jks

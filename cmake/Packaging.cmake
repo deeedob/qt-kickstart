@@ -16,10 +16,16 @@ function(app_set_icon target icon)
 
     cmake_path(ABSOLUTE_PATH icon BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
     if(CMAKE_CROSSCOMPILING)
+        # A host build in the same checkout provides it: build/release in CI, build/dev locally.
         find_program(APP_ICON_GENERATOR NAMES app_icon_generator NO_CMAKE_FIND_ROOT_PATH
+            HINTS
+                "${PROJECT_SOURCE_DIR}/build/release/tools/icon-generator"
+                "${PROJECT_SOURCE_DIR}/build/dev/tools/icon-generator"
             DOC "Host executable for generating application icons")
         if(NOT APP_ICON_GENERATOR)
-            message(FATAL_ERROR "Set APP_ICON_GENERATOR to a host-built app_icon_generator executable.")
+            message(FATAL_ERROR "Build app_icon_generator for the host first, for example with "
+                "'cmake --build --preset release --target app_icon_generator', or set "
+                "APP_ICON_GENERATOR to it.")
         endif()
         set(generator "${APP_ICON_GENERATOR}")
     else()

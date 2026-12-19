@@ -17,6 +17,7 @@ cmake --build --preset dev --target format  # format C++ and QML in place
 cmake --build --preset dev --target run     # start the app
 cmake --workflow --preset asan              # tests with AddressSanitizer and UBSan
 cmake --workflow --preset release           # what CI builds, tests and packages
+cmake --workflow --preset android           # Android APK and AAB; needs a host build first
 ```
 
 Qt comes from `Qt6_ROOT` (an installed Qt 6.12). If configure says Qt is missing, ask the

@@ -30,6 +30,14 @@
         { "type": "test", "name": "release" },
         { "type": "package", "name": "release" }
       ]
+    },
+    {
+      "name": "android",
+      "displayName": "Android APK and App Bundle (build app_icon_generator for the host first)",
+      "steps": [
+        { "type": "configure", "name": "android" },
+        { "type": "build", "name": "android" }
+      ]
     }
   ],
 
@@ -51,13 +59,39 @@
     },
     { "name": "dev", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
     { "name": "asan", "inherits": "dev", "cacheVariables": { "APP_SANITIZERS": "address;undefined" } },
-    { "name": "release", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } }
+    { "name": "release", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
+    {
+      "name": "android",
+      "inherits": "base",
+      "$comment": [
+        "Cross-compiles for arm64 Android phones. Reads the machine's paths from ANDROID_HOME",
+        "(the SDK), ANDROID_NDK_ROOT (the NDK Qt was built with), JAVA_HOME (JDK 17), and, for",
+        "an installed Qt, Qt6_ROOT_ANDROID and QT_HOST_PATH (the matching desktop Qt).",
+        "--allow-unsupported: cpptrace does not list Android, yet builds and works there."
+      ],
+      "environment": { "ANDROID_NDK_HOME": "$env{ANDROID_NDK_ROOT}" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "BUILD_TESTING": false,
+        "Qt6_ROOT": "$env{Qt6_ROOT_ANDROID}",
+        "QT_HOST_PATH": "$env{QT_HOST_PATH}",
+        "ANDROID_SDK_ROOT": "$env{ANDROID_HOME}",
+        "ANDROID_NDK_ROOT": "$env{ANDROID_NDK_ROOT}",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-28",
+        "ANDROID_STL": "c++_shared",
+        "VCPKG_TARGET_TRIPLET": "arm64-android",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake",
+        "VCPKG_INSTALL_OPTIONS": "--allow-unsupported;--downloads-root=${sourceDir}/build/vcpkg-downloads;--x-buildtrees-root=${sourceDir}/build/vcpkg-buildtrees;--x-packages-root=${sourceDir}/build/vcpkg-packages;--clean-buildtrees-after-build;--clean-packages-after-build"
+      }
+    }
   ],
 
   "buildPresets": [
     { "name": "dev", "configurePreset": "dev" },
     { "name": "asan", "configurePreset": "asan" },
-    { "name": "release", "configurePreset": "release" }
+    { "name": "release", "configurePreset": "release" },
+    { "name": "android", "configurePreset": "android", "targets": ["apk", "aab"] }
   ],
 
   "testPresets": [

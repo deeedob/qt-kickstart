@@ -32,11 +32,22 @@
         {
           "name": "qttools",
           "default-features": false,
-          "features": ["linguist"]
+          "features": ["linguist"],
+          "platform": "!android"
         },
         {
+          "$comment": "Qt Linguist is a build tool: when cross-compiling for Android, it comes from the host.",
+          "name": "qttools",
+          "host": true,
+          "default-features": false,
+          "features": ["linguist"],
+          "platform": "android"
+        },
+        {
+          "$comment": "Qt's own translations need Qt Linguist for the target; the app does not load them.",
           "name": "qttranslations",
-          "default-features": false
+          "default-features": false,
+          "platform": "!android"
         },
         {
           "name": "qtwayland",

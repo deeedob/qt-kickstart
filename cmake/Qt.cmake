@@ -18,8 +18,19 @@ if(APP_USE_VCPKG_QT)
 endif()
 
 function(app_configure_qt_source)
+    # Cross-compiling, CMake searches only below the find roots: vcpkg adds its own, and an
+    # installed Qt is added the way its qt.toolchain.cmake would.
+    if(CMAKE_CROSSCOMPILING AND NOT APP_USE_VCPKG_QT AND Qt6_ROOT)
+        set(CMAKE_FIND_ROOT_PATH "${Qt6_ROOT};${CMAKE_FIND_ROOT_PATH}" PARENT_SCOPE)
+        set(CMAKE_PREFIX_PATH "${Qt6_ROOT}/lib/cmake;${CMAKE_PREFIX_PATH}" PARENT_SCOPE)
+    endif()
     if(APP_USE_VCPKG_QT)
         set(Qt6_ROOT "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}" PARENT_SCOPE)
+        # Qt's build tools run on the host; vcpkg builds them for its host triplet.
+        if(CMAKE_CROSSCOMPILING)
+            set(QT_HOST_PATH "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}" CACHE PATH
+                "Qt installation for the build host" FORCE)
+        endif()
     endif()
 endfunction()
 
