@@ -127,7 +127,7 @@ void CanvasStore::addStroke(const QList<QPointF> &points, const QColor &color, d
     auto stroke = std::make_shared<const Stroke>(Stroke{
         .points = { points.cbegin(), points.cend() },
         .color = color.name().toStdString(),
-        .width = std::clamp(width, 1.0, 36.0),
+        .width = std::clamp(width, minimumPenWidth(), maximumPenWidth()),
     });
     dispatch(reduce(sketch(), Actions::AddStroke{ stroke }));
 }

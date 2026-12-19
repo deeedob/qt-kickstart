@@ -6,6 +6,7 @@ qt_add_qml_module(app_canvas
     QML_FILES
         CanvasPage.qml
         CanvasSettings.qml
+        PenSizePicker.qml
     SOURCES
         CanvasStore.cpp CanvasStore.hpp
         CanvasTypes.hpp

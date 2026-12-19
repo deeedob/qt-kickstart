@@ -285,6 +285,17 @@ private Q_SLOTS:
         QCOMPARE(page.store.strokeCount(), 0);
     }
 
+    void penSizePickerOffersTheWidthsTheStoreKeeps()
+    {
+        Page page;
+        QVERIFY(load(page));
+        auto *picker = page.root->findChild<QQuickItem *>(u"penSizeButton"_s);
+        QVERIFY(picker);
+
+        QCOMPARE(picker->property("minimum").toDouble(), CanvasStore::minimumPenWidth());
+        QCOMPARE(picker->property("maximum").toDouble(), CanvasStore::maximumPenWidth());
+    }
+
     void fitPageUsesTheReportedZoom()
     {
         Page page;

@@ -142,6 +142,19 @@ private Q_SLOTS:
         QCOMPARE(store.sketch().strokes.front()->width, 9.0);
     }
 
+    // The pen size picker offers up to the store's maximum; a stroke must keep that width.
+    void strokesKeepTheWidestPenWidth()
+    {
+        CanvasStore store;
+
+        store.addStroke(zigzag(), Qt::black, 72.0);
+        store.addStroke(zigzag(), Qt::black, 500.0);
+
+        QCOMPARE(store.maximumPenWidth(), 72.0);
+        QCOMPARE(store.sketch().strokes.front()->width, 72.0);
+        QCOMPARE(store.sketch().strokes.back()->width, store.maximumPenWidth());
+    }
+
     void wideStrokesAndPointCountsFollowHistory()
     {
         CanvasStore store;

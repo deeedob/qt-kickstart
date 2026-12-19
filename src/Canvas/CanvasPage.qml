@@ -94,22 +94,14 @@ Page {
                     }
                 }
 
-                Slider {
-                    Layout.leftMargin: Theme.spacing
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 48
-                    Layout.preferredWidth: 120
-                    Layout.maximumWidth: 120
-                    from: 1
-                    to: 36
-                    stepSize: 1
-                    value: root.penWidth
-                    onMoved: root.penWidth = value
-                }
-
-                Label {
-                    text: qsTr("%1 px").arg(Math.round(root.penWidth))
-                    color: Theme.mutedText
+                PenSizePicker {
+                    Layout.leftMargin: Theme.spacing / 2
+                    penWidth: root.penWidth
+                    penColor: root.penColor
+                    paperColor: paper.color
+                    minimum: root.store.minimumPenWidth
+                    maximum: root.store.maximumPenWidth
+                    onPicked: width => root.penWidth = width
                 }
 
                 Item {

@@ -27,6 +27,9 @@ class CanvasStore : public QObject
     Q_PROPERTY(App::Canvas::Background background READ background NOTIFY changed FINAL)
     Q_PROPERTY(int spacing READ spacing NOTIFY changed FINAL)
     Q_PROPERTY(int thickness READ thickness NOTIFY changed FINAL)
+    // The range addStroke() accepts; the pen size picker offers the same one.
+    Q_PROPERTY(double minimumPenWidth READ minimumPenWidth CONSTANT FINAL)
+    Q_PROPERTY(double maximumPenWidth READ maximumPenWidth CONSTANT FINAL)
 
 public:
     explicit CanvasStore(QObject *parent = nullptr);
@@ -45,6 +48,8 @@ public:
     [[nodiscard]] Background background() const;
     [[nodiscard]] int spacing() const;
     [[nodiscard]] int thickness() const;
+    [[nodiscard]] static constexpr double minimumPenWidth() { return 1.0; }
+    [[nodiscard]] static constexpr double maximumPenWidth() { return 72.0; }
 
     Q_INVOKABLE void addStroke(const QList<QPointF> &points, const QColor &color,
         double width = 4.0);
