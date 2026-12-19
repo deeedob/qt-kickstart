@@ -4,57 +4,57 @@
 <context>
     <name>AboutDialog</name>
     <message>
-        <location filename="../src/AboutDialog.qml" line="117"/>
+        <location filename="../src/AboutDialog.qml" line="123"/>
         <source>Version %1</source>
         <translation>Versión %1</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="123"/>
+        <location filename="../src/AboutDialog.qml" line="129"/>
         <source>Build info</source>
         <translation>Datos de compilación</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="126"/>
+        <location filename="../src/AboutDialog.qml" line="132"/>
         <source>Build</source>
         <translation>Compilación</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="139"/>
+        <location filename="../src/AboutDialog.qml" line="145"/>
         <source>Compiler</source>
         <translation>Compilador</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="162"/>
+        <location filename="../src/AboutDialog.qml" line="168"/>
         <source>Runtime info</source>
         <translation>Entorno de ejecución</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="212"/>
+        <location filename="../src/AboutDialog.qml" line="218"/>
         <source>Open log</source>
         <translation>Abrir registro</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="217"/>
+        <location filename="../src/AboutDialog.qml" line="223"/>
         <source>Open licenses</source>
         <translation>Abrir licencias</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="225"/>
+        <location filename="../src/AboutDialog.qml" line="231"/>
         <source>Built with Qt, used under the LGPL version 3. The licenses of all third-party components ship with the application.</source>
         <translation>Creado con Qt, utilizado bajo la LGPL versión 3. Las licencias de los componentes de terceros se incluyen con la aplicación.</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="238"/>
+        <location filename="../src/AboutDialog.qml" line="244"/>
         <source>Source code</source>
         <translation>Código fuente</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="246"/>
+        <location filename="../src/AboutDialog.qml" line="252"/>
         <source>Guide</source>
         <translation>Guía</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="217"/>
+        <location filename="../src/AboutDialog.qml" line="223"/>
         <source>Open licenses folder</source>
         <translation>Abrir carpeta de licencias</translation>
     </message>
@@ -64,62 +64,62 @@
         <translation>Cerrar</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="133"/>
+        <location filename="../src/AboutDialog.qml" line="139"/>
         <source>Built (UTC)</source>
         <translation>Compilado (UTC)</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="145"/>
+        <location filename="../src/AboutDialog.qml" line="151"/>
         <source>Target</source>
         <translation>Destino</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="151"/>
+        <location filename="../src/AboutDialog.qml" line="157"/>
         <source>Qt</source>
         <translation>Qt</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="155"/>
+        <location filename="../src/AboutDialog.qml" line="161"/>
         <source>shared</source>
         <translation>dinámica</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="155"/>
+        <location filename="../src/AboutDialog.qml" line="161"/>
         <source>static</source>
         <translation>estática</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="165"/>
+        <location filename="../src/AboutDialog.qml" line="171"/>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="171"/>
+        <location filename="../src/AboutDialog.qml" line="177"/>
         <source>Kernel</source>
         <translation>Kernel</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="177"/>
+        <location filename="../src/AboutDialog.qml" line="183"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="183"/>
+        <location filename="../src/AboutDialog.qml" line="189"/>
         <source>Graphics</source>
         <translation>Gráficos</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="190"/>
+        <location filename="../src/AboutDialog.qml" line="196"/>
         <source>Display</source>
         <translation>Pantalla</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="196"/>
+        <location filename="../src/AboutDialog.qml" line="202"/>
         <source>Locale</source>
         <translation>Configuración regional</translation>
     </message>
     <message>
-        <location filename="../src/AboutDialog.qml" line="212"/>
+        <location filename="../src/AboutDialog.qml" line="218"/>
         <source>Open log folder</source>
         <translation>Abrir carpeta de registros</translation>
     </message>
@@ -140,22 +140,22 @@
 <context>
     <name>App::Sketchbook::SketchStorage</name>
     <message>
-        <location filename="../src/Sketchbook/SketchStorage.cpp" line="246"/>
+        <location filename="../src/Sketchbook/SketchStorage.cpp" line="253"/>
         <source>Sketch was deleted</source>
         <translation>El boceto se eliminó</translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchStorage.cpp" line="260"/>
+        <location filename="../src/Sketchbook/SketchStorage.cpp" line="267"/>
         <source>Sketch contains an invalid stroke</source>
         <translation>El boceto contiene un trazo no válido</translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchStorage.cpp" line="279"/>
+        <location filename="../src/Sketchbook/SketchStorage.cpp" line="286"/>
         <source>Cannot serialize sketch</source>
         <translation>No se puede serializar el boceto</translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchStorage.cpp" line="281"/>
+        <location filename="../src/Sketchbook/SketchStorage.cpp" line="288"/>
         <source>Cannot create the sketch directory</source>
         <translation>No se puede crear la carpeta de bocetos</translation>
     </message>
@@ -277,12 +277,12 @@
 <context>
     <name>CanvasPage</name>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="91"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="92"/>
         <source>Ink %1</source>
         <translation>Tinta %1</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="117"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="120"/>
         <source>Undo</source>
         <translation>Deshacer</translation>
     </message>
@@ -302,30 +302,41 @@
         <translation>Rayado</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="124"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="127"/>
         <source>Redo</source>
         <translation>Rehacer</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="131"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="134"/>
         <source>Clear</source>
         <translation>Borrar</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="256"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="219"/>
         <source>Draw here.</source>
         <translation>Dibuja aquí.</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/PenSizePicker.qml" line="21"/>
-        <source>Pen size</source>
-        <translation>Tamaño del trazo</translation>
+        <location filename="../src/Canvas/PenPicker.qml" line="25"/>
+        <location filename="../src/Canvas/PenPicker.qml" line="142"/>
+        <source>Pen</source>
+        <translation>Bolígrafo</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/PenSizePicker.qml" line="48"/>
-        <location filename="../src/Canvas/PenSizePicker.qml" line="59"/>
+        <location filename="../src/Canvas/PenPicker.qml" line="78"/>
+        <location filename="../src/Canvas/PenPicker.qml" line="89"/>
         <source>%1 px</source>
         <translation>%1 px</translation>
+    </message>
+    <message>
+        <location filename="../src/Canvas/PenPicker.qml" line="148"/>
+        <source>Ink</source>
+        <translation>Tinta</translation>
+    </message>
+    <message>
+        <location filename="../src/Canvas/PenPicker.qml" line="154"/>
+        <source>Calligraphy</source>
+        <translation>Caligrafía</translation>
     </message>
     <message>
         <location filename="../src/Canvas/CanvasSettings.qml" line="19"/>
@@ -368,12 +379,12 @@
         <translation>Grosor</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="266"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="229"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../src/Canvas/CanvasPage.qml" line="295"/>
+        <location filename="../src/Canvas/CanvasPage.qml" line="258"/>
         <source>Fit canvas to window</source>
         <translation>Ajustar lienzo a la ventana</translation>
     </message>
@@ -404,17 +415,17 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../src/Main.qml" line="52"/>
+        <location filename="../src/Main.qml" line="69"/>
         <source>Back</source>
         <translation>Volver</translation>
     </message>
     <message>
-        <location filename="../src/Main.qml" line="117"/>
+        <location filename="../src/Main.qml" line="134"/>
         <source>Sketch name</source>
         <translation>Nombre del dibujo</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Main.qml" line="133"/>
+        <location filename="../src/Main.qml" line="150"/>
         <source>%n stroke(s)</source>
         <translation>
             <numerusform>%n trazo</numerusform>
@@ -422,7 +433,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Main.qml" line="133"/>
+        <location filename="../src/Main.qml" line="150"/>
         <source>%n point(s)</source>
         <translation>
             <numerusform>%n punto</numerusform>
@@ -436,19 +447,19 @@
     </message>
     <message>
         <location filename="../src/AppMenu.qml" line="48"/>
-        <location filename="../src/Main.qml" line="145"/>
+        <location filename="../src/Main.qml" line="162"/>
         <source>Switch to light theme</source>
         <translation>Cambiar al tema claro</translation>
     </message>
     <message>
         <location filename="../src/AppMenu.qml" line="48"/>
-        <location filename="../src/Main.qml" line="145"/>
+        <location filename="../src/Main.qml" line="162"/>
         <source>Switch to dark theme</source>
         <translation>Cambiar al tema oscuro</translation>
     </message>
     <message>
         <location filename="../src/AppMenu.qml" line="71"/>
-        <location filename="../src/Main.qml" line="159"/>
+        <location filename="../src/Main.qml" line="176"/>
         <source>About</source>
         <translation>Acerca de</translation>
     </message>
@@ -520,7 +531,7 @@
         <translation>Nuevo dibujo</translation>
     </message>
     <message numerus="yes">
-        <location filename="../src/Sketchbook/SketchbookPage.qml" line="65"/>
+        <location filename="../src/Sketchbook/SketchbookPage.qml" line="71"/>
         <source>%n stroke(s)</source>
         <translation>
             <numerusform>%n trazo</numerusform>
@@ -528,27 +539,27 @@
         </translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchbookPage.qml" line="75"/>
+        <location filename="../src/Sketchbook/SketchbookPage.qml" line="81"/>
         <source>Duplicate</source>
         <translation>Duplicar</translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchbookPage.qml" line="81"/>
+        <location filename="../src/Sketchbook/SketchbookPage.qml" line="87"/>
         <source>Rename</source>
         <translation>Renombrar</translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchbookPage.qml" line="87"/>
+        <location filename="../src/Sketchbook/SketchbookPage.qml" line="93"/>
         <source>Delete</source>
         <translation>Eliminar</translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchbookPage.qml" line="96"/>
+        <location filename="../src/Sketchbook/SketchbookPage.qml" line="102"/>
         <source>No sketches yet</source>
         <translation>Aún no hay dibujos</translation>
     </message>
     <message>
-        <location filename="../src/Sketchbook/SketchbookPage.qml" line="116"/>
+        <location filename="../src/Sketchbook/SketchbookPage.qml" line="122"/>
         <source>Rename sketch</source>
         <translation>Renombrar boceto</translation>
     </message>
