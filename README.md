@@ -86,6 +86,10 @@ The script renames the application and project details. See [Customization](docs
 to replace the application icon. The guide covers the reasoning,
 from QML and C++ boundaries through tests, checks, and releases.
 
+GitHub copies workflows, not branch rules. The script can enable rebase-only pull
+requests, required checks and immutable releases. Push your changes to a topic
+branch and open a pull request to start CI.
+
 ## License
 
 [MIT-0](LICENSE) applies to this template. Bundled third-party files retain the licenses

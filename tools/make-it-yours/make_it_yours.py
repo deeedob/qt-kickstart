@@ -90,6 +90,94 @@ def commit_template_changes(plan):
     return True
 
 
+def branch_rules(remove_guide):
+    checks = ["CI", "Git policy"]
+    if not remove_guide:
+        checks.append("Guide")
+    return {
+        "name": "Default branch checks",
+        "target": "branch",
+        "enforcement": "active",
+        "bypass_actors": [],
+        "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+        "rules": [
+            {"type": "pull_request", "parameters": {
+                "allowed_merge_methods": ["rebase"],
+                "required_approving_review_count": 0,
+                "dismiss_stale_reviews_on_push": False,
+                "require_code_owner_review": False,
+                "require_last_push_approval": False,
+                "required_review_thread_resolution": True,
+            }},
+            {"type": "required_status_checks", "parameters": {
+                "strict_required_status_checks_policy": True,
+                "required_status_checks": [{"context": check, "integration_id": 15368} for check in checks],
+            }},
+            {"type": "required_linear_history"},
+            {"type": "deletion"},
+            {"type": "non_fast_forward"},
+        ],
+    }
+
+
+def github(path, method="GET", body=None):
+    command = ["gh", "api", "--hostname", "github.com", "--method", method, path]
+    if body is not None:
+        command.extend(["--input", "-"])
+    result = subprocess.run(command, cwd=ROOT, input=json.dumps(body) if body is not None else None,
+                            capture_output=True, text=True)
+    if result.returncode:
+        raise Abort(result.stderr)
+    return json.loads(result.stdout or "{}")
+
+
+def matches_policy(current, policy):
+    if (current["enforcement"] != "active" or current["conditions"] != policy["conditions"]
+            or current.get("bypass_actors")):
+        return False
+    rules = {rule["type"]: rule.get("parameters", {}) for rule in current["rules"]}
+    for rule in policy["rules"]:
+        actual = rules.get(rule["type"])
+        if actual is None or any(actual.get(k) != v for k, v in rule.get("parameters", {}).items()):
+            return False
+    return True
+
+
+def protect_default_branch(remove_guide):
+    origin = (git("remote", "get-url", "origin") or "").strip().removesuffix(".git")
+    match = re.fullmatch(r"(?:git@github\.com:|https://github\.com/)([\w.-]+/[\w.-]+)", origin)
+    if not match:
+        print("Expected a github.com origin. Check git remote -v.", file=sys.stderr)
+        return False
+    repo = match[1]
+    path = f"repos/{repo}"
+    policy = branch_rules(remove_guide)
+    try:
+        if not github(path)["permissions"]["admin"]:
+            raise Abort("Repository administrator access required.")
+        exists = False
+        for item in github(path + "/rulesets"):
+            if item["name"] != policy["name"]:
+                continue
+            current = github(f"{path}/rulesets/{item['id']}")
+            if not matches_policy(current, policy):
+                raise Abort("Existing Default branch checks differ. Review them in Settings > Rules.")
+            exists = True
+        if not confirm(f"Enable rebase-only PRs, merged branch cleanup and immutable releases on {repo}?",
+                       default=False):
+            return True
+        github(path, "PATCH", {"allow_merge_commit": False, "allow_squash_merge": False,
+                               "allow_rebase_merge": True, "delete_branch_on_merge": True})
+        if not exists:
+            github(path + "/rulesets", "POST", policy)
+        github(path + "/immutable-releases", "PUT")
+    except (Abort, OSError) as error:
+        print(f"Check GitHub settings for {repo}; setup incomplete: {error}", file=sys.stderr)
+        return False
+    print("Default branch protected. Push a separate branch and open a pull request.")
+    return True
+
+
 def tracked_files():
     listed = git("ls-files")
     if listed is not None:
@@ -268,6 +356,11 @@ def apply(plan):
 
 
 def main():
+    if sys.argv[1:] == ["--protect"]:
+        return 0 if protect_default_branch(not (ROOT / ".github/workflows/docs.yml").exists()) else 1
+    if sys.argv[1:]:
+        print("Usage: make_it_yours.py [--protect]", file=sys.stderr)
+        return 1
     status = git("status", "--porcelain")
     if status:
         print("The working tree has uncommitted changes. Commit or stash them first, so you can")
@@ -286,6 +379,13 @@ def main():
         return 1
     if confirm("Create one commit for these template changes?"):
         commit_template_changes(plan)
+    print("Default branch protection requires GitHub CLI authentication and repository admin access.")
+    print("It requires a pull request and passing CI and Git policy checks"
+          + ("." if plan.remove_guide else ", plus Guide."))
+    if confirm("Protect the default branch on GitHub?", default=False):
+        if not protect_default_branch(plan.remove_guide):
+            print("Retry with --protect after checking repository settings.", file=sys.stderr)
+            return 1
     steps = ["cmake --workflow --preset dev --fresh",
              "cmake --build --preset dev --target update_translations"]
     if plan.prefix != "App":
