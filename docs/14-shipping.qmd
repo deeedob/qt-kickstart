@@ -81,10 +81,16 @@ A repeatable release process builds and tests the chosen source, then prepares p
 the platforms you support. Automation helps make those steps consistent, but a successful
 build alone does not prove that the package works on a user's machine.
 
-Sketchbook's release workflow is started manually. It builds and tests on the configured
-platforms, packages the application and uploads the results as workflow artifacts. Download
-and test those artifacts before publishing. The workflow does not create a GitHub release or
-set up signing; @sec-distribution explains why signing matters.
+For Sketchbook, update the CMake version and `.github/release-notes/vX.Y.Z.md` together.
+Once the default branch checks pass, run **Release packages** on that branch. With
+Android signing configured, the workflow bundles the five downloads and their checksums
+in `verified-<sha>`. Inspect the bundle before tagging that exact commit `vX.Y.Z`.
+See @sec-distribution for signing.
+
+**Publish release** reuses the verified bundle or starts a build if none was prepared.
+If the bundle has expired after 14 days, rebuild and inspect it before retrying.
+The publisher checks the draft downloads before making them public. Correct published
+binaries with a new version, not by moving a tag.
 
 Keep the exact distributed binaries and their matching **debug symbols**. Symbols help turn
 addresses in a crash report into information a debugger can use. Sketchbook archives
