@@ -91,7 +91,9 @@ requirements.
 On **Windows**, the Microsoft Store uses a Partner Center developer account and accepts
 several application package types.
 
-The template's release workflow targets desktop packages, not mobile or store submissions.
+The template packages Linux, macOS, Windows and Android but does not submit to stores.
+For Android, configure the four signing secrets listed in `.github/workflows/android.yml`.
+Without them, the manual build provides inspection packages only.
 @sec-mobile introduces the additional work involved in building for mobile devices.
 
 ::: {.more}

@@ -1,7 +1,10 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import ci
+import release
 
 
 class RoutingTest(unittest.TestCase):
@@ -33,3 +36,48 @@ class RoutingTest(unittest.TestCase):
             self.assertFalse(ci.passed("strict", "success", result, "success"))
             self.assertFalse(ci.passed("strict", "success", "success", result))
         self.assertFalse(ci.passed("", "skipped", "skipped", "skipped"))
+
+
+class BundleTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.packages = Path(work.name) / "packages"
+        self.dist = Path(work.name) / "dist"
+        self.packages.mkdir()
+        self.sha = "1234567" + "0" * 33
+        self.apk = self.packages / "android-build-release-signed.apk"
+        for name in ("App-1.0.0-1234567-Darwin-arm64.dmg", "App-1.0.0-1234567-Windows-AMD64.zip",
+                     "App-1.0.0-1234567-Linux-x86_64.AppImage", "android-build-release.aab", self.apk.name):
+            (self.packages / name).write_bytes(b"package")
+
+    def bundle(self):
+        release.bundle(self.packages, self.dist, "App", "1.0.0", self.sha, "123")
+
+    def test_exact_commit_and_content(self):
+        self.bundle()
+        release.verify(self.dist, "App", "1.0.0", self.sha, "123")
+        for args in (("2.0.0", self.sha, "123"), ("1.0.0", "a" * 40, "123"), ("1.0.0", self.sha, "456")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                release.verify(self.dist, "App", *args)
+        (self.dist / "App-1.0.0-Android-arm64.apk").write_bytes(b"bad")
+        with self.assertRaises(ValueError):
+            release.verify(self.dist, "App", "1.0.0", self.sha, "123")
+
+    def test_unexpected_and_duplicate_files(self):
+        extra = self.packages / "other"
+        extra.mkdir()
+        for name in ("extra", self.apk.name):
+            file = extra / name
+            file.write_bytes(b"package")
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.bundle()
+            file.unlink()
+
+    def test_incomplete_or_unsigned(self):
+        self.apk.unlink()
+        with self.assertRaises(ValueError):
+            self.bundle()
+        (self.packages / "android-build-release-unsigned.apk").write_bytes(b"package")
+        with self.assertRaises(ValueError):
+            self.bundle()

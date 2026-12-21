@@ -1,58 +1,82 @@
 name: Publish release
-
-# A v* tag publishes the packages that the release workflow already built for the tagged
-# commit; nothing is built again. Run "Release packages" on the commit first, then push the
-# tag. The release text comes from .github/release-notes/<tag>.md.
 on:
   push:
-    tags: ["v*"]
+    tags: ['v*']
+  release:
+    types: [published, edited]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    if: ${{ !github.event.deleted && !github.event.release.draft }}
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.source.outputs.run }}
+      existing: ${{ steps.source.outputs.existing }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"
+          test -s ".github/release-notes/$GITHUB_REF_NAME.md"
+          python3 .github/release.py preflight
+          if [[ "$GITHUB_EVENT_NAME" == release ]] || gh release view "$GITHUB_REF_NAME" --json id; then
+            python3 .github/release.py audit
+            echo 'existing=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          workflows=(ci.yml)
+          if [[ -f .github/workflows/docs.yml ]]; then workflows+=(docs.yml); fi
+          for workflow in "${workflows[@]}"; do
+            result=$(gh run list -w "$workflow" --branch "$DEFAULT_BRANCH" --commit "$GITHUB_SHA" --event push --limit 1 --json conclusion --jq '.[0].conclusion')
+            if [[ "$result" != success ]]; then
+              echo "::error::Wait for $workflow to pass on $DEFAULT_BRANCH, then rerun."
+              exit 1
+            fi
+          done
+          run=$(gh run list -w release.yml --branch "$DEFAULT_BRANCH" --commit "$GITHUB_SHA" --event workflow_dispatch --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: prepare
+    if: needs.prepare.outputs.existing != 'true' && !needs.prepare.outputs.run
+    uses: ./.github/workflows/release.yml
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
   publish:
+    needs: [prepare, package]
+    if: >-
+      always() && needs.prepare.result == 'success' && needs.prepare.outputs.existing != 'true' &&
+      (needs.package.result == 'success' || (needs.package.result == 'skipped' && needs.prepare.outputs.run != ''))
     runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Download the release build of this commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ needs.prepare.outputs.run || github.run_id }}
         run: |
-          run=$(gh run list --workflow release.yml --commit "$GITHUB_SHA" --status success \
-            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [ -z "$run" ]; then
-            echo "::error::No successful release build of $GITHUB_SHA. Run the release workflow on this commit, then push the tag again."
-            exit 1
-          fi
-          gh run download "$run" --pattern 'release-package-*' --dir packages
-
-      # Build names carry the commit; release names carry the platform people pick by.
-      - name: Name the packages for the release
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          app=$(basename "$(find packages -name '*.dmg')" | cut -d- -f1)
-          echo "APP_NAME=$app" >> "$GITHUB_ENV"
-          mkdir dist
-          while IFS= read -r file; do
-            case "$(basename "$file")" in
-              *-Darwin-*.dmg) platform=macOS-arm64.dmg ;;
-              *-Windows-*.zip) platform=Windows-x64.zip ;;
-              *-Linux-*.AppImage) platform=Linux-x86_64.AppImage ;;
-              *-release-signed.apk) platform=Android-arm64.apk ;;
-              *-release.aab) platform=Android-arm64.aab ;;
-              *) echo "Not a release package: $file" >&2; exit 1 ;;
-            esac
-            cp "$file" "dist/$app-$version-$platform"
-          done < <(find packages -type f)
-          ls -l dist
-          # Every platform ships, with a signed APK, or nothing is published.
-          test "$(ls dist | wc -l)" -eq 5
-
-      - name: Publish the release
-        run: |
-          notes=".github/release-notes/$GITHUB_REF_NAME.md"
-          test -f "$notes"
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
-            --title "$APP_NAME ${GITHUB_REF_NAME#v}" --notes-file "$notes"
+          gh run download "$BUILD_RUN" --name "verified-$GITHUB_SHA" --dir dist
+          python3 .github/release.py publish
