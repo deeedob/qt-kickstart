@@ -35,6 +35,50 @@ class TemplateSetupTest(unittest.TestCase):
         values.update(overrides)
         return setup.Plan(**values)
 
+    def test_remove_guide_removes_both_workflows(self):
+        workflows = [self.copy(f".github/workflows/{name}.yml") for name in ("docs", "guide")]
+        setup.remove_guide("River")
+        for path in workflows:
+            self.assertFalse(path.exists(), path)
+
+    def test_branch_rules_require_only_available_checks(self):
+        rules = setup.branch_rules(remove_guide=False)
+        checks = rules["rules"][1]["parameters"]["required_status_checks"]
+        self.assertEqual([check["context"] for check in checks], ["CI", "Git policy", "Guide"])
+        self.assertEqual(rules["conditions"]["ref_name"]["include"], ["~DEFAULT_BRANCH"])
+        self.assertEqual(rules["bypass_actors"], [])
+        self.assertEqual(rules["rules"][0]["type"], "pull_request")
+        self.assertEqual(rules["rules"][0]["parameters"]["allowed_merge_methods"], ["rebase"])
+        self.assertIn("required_linear_history", [r["type"] for r in rules["rules"]])
+        checks = setup.branch_rules(remove_guide=True)["rules"][1]["parameters"]["required_status_checks"]
+        self.assertEqual([check["context"] for check in checks], ["CI", "Git policy"])
+
+    @patch.object(setup, "confirm", return_value=True)
+    @patch.object(setup, "github")
+    def test_protect_only_confirmed_origin(self, api, confirm):
+        setup.git.return_value = "git@github.com:example/River.git\n"
+        api.side_effect = [{"permissions": {"admin": True}}, [], {}, {}, {}]
+        self.assertTrue(setup.protect_default_branch(True))
+        self.assertIn("example/River", confirm.call_args.args[0])
+        api.assert_any_call("repos/example/River/rulesets", "POST", setup.branch_rules(True))
+
+    def test_protection_does_not_replace_existing_rules(self):
+        setup.git.return_value = "https://github.com/example/River"
+        with patch.object(setup, "github", side_effect=[
+                {"permissions": {"admin": True}}, [{"name": "Default branch checks", "id": 8}],
+                setup.branch_rules(False)]) as api, patch("builtins.print"):
+            self.assertFalse(setup.protect_default_branch(True))
+            self.assertEqual(api.call_count, 3)
+
+    def test_no_write_without_approval_or_admin(self):
+        setup.git.return_value = "https://github.com/example/River.git"
+        with patch.object(setup, "github", side_effect=[
+                {"permissions": {"admin": False}}, {"permissions": {"admin": True}}, []]) as api, \
+                patch.object(setup, "confirm", return_value=False), patch("builtins.print"):
+            self.assertFalse(setup.protect_default_branch(False))
+            self.assertTrue(setup.protect_default_branch(False))
+            self.assertTrue(all(len(call.args) == 1 for call in api.call_args_list))
+
     def test_identity_preserves_third_party_attribution(self):
         for path in ("CMakeLists.txt", "LICENSE", "REUSE.toml"):
             self.copy(path)
