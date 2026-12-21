@@ -57,6 +57,20 @@ def gh(*args):
     return subprocess.check_output(["gh", *args], text=True).strip()
 
 
+def check_review(sha, branch, tree, required):
+    repo = "repos/{owner}/{repo}"
+    pulls = json.loads(gh("api", f"{repo}/commits/{sha}/pulls"))
+    head = next((pr["head"]["sha"] for pr in pulls if pr["merged_at"]
+                 and pr["merge_commit_sha"] == sha and pr["base"]["ref"] == branch), None)
+    if not head or gh("api", f"{repo}/git/commits/{head}", "--jq", ".tree.sha") != tree:
+        raise ValueError("Tag must match the contents of a merged pull request")
+    runs = json.loads(gh("api", f"{repo}/commits/{head}/check-runs?per_page=100"))["check_runs"]
+    passed = {run["name"] for run in runs
+              if run["app"]["id"] == 15368 and run["conclusion"] == "success"}
+    if missing := required - passed:
+        raise ValueError(f"Missing successful PR checks: {sorted(missing)}")
+
+
 def check_tag(tag, sha):
     current = gh("api", f"repos/{{owner}}/{{repo}}/commits/{tag}", "--jq", ".sha")
     if current != sha:
@@ -102,6 +116,13 @@ def main():
         raise ValueError("The tag must match the CMake project version")
     check_tag(tag, sha)
     if command == "preflight":
+        return
+    if command == "review":
+        required = {"CI", "Git policy"}
+        if Path(".github/workflows/docs.yml").exists():
+            required.add("Guide")
+        tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], text=True).strip()
+        check_review(sha, os.environ["DEFAULT_BRANCH"], tree, required)
         return
     if command == "audit":
         gh("release", "download", tag, "--dir", str(dist))
