@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" /></a>
+  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml?query=event%3Apull_request"><img alt="PR CI" src="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml/badge.svg?event=pull_request" /></a>
   <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml"><img alt="Guide" src="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml/badge.svg?branch=main&amp;event=push" /></a>
   <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml"><img alt="Release packages" src="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml/badge.svg?branch=main&amp;event=workflow_dispatch" /></a>
 </p>

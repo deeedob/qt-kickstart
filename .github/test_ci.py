@@ -16,10 +16,9 @@ class RoutingTest(unittest.TestCase):
             self.assertEqual(ci.route(), "strict")
         self.assertEqual(git.call_args.args[0][-3:], ["fork", "tip", "--"])
 
-    def test_first_main_push_builds_without_comparing_to_itself(self):
-        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "push", "BASE": "0" * 40,
-                                       "HEAD_SHA": "a" * 40}, clear=True):
-            self.assertEqual(ci.route(), "build")
+    def test_manual_run_requires_every_build(self):
+        with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "workflow_dispatch"}, clear=True):
+            self.assertEqual(ci.route(), "strict")
 
     def test_only_documentation_skips_compilation(self):
         self.assertTrue(ci.docs_only(["docs/a.md", "README.md"]))
@@ -29,13 +28,28 @@ class RoutingTest(unittest.TestCase):
 
     def test_only_expected_skips_are_green(self):
         self.assertTrue(ci.passed("docs", "skipped", "skipped", "skipped"))
-        self.assertTrue(ci.passed("build", "success", "success", "skipped"))
+        self.assertFalse(ci.passed("build", "success", "success", "skipped"))
         self.assertTrue(ci.passed("strict", "success", "success", "success"))
         for result in ("skipped", "failure", "cancelled"):
             self.assertFalse(ci.passed("strict", result, "success", "success"))
             self.assertFalse(ci.passed("strict", "success", result, "success"))
             self.assertFalse(ci.passed("strict", "success", "success", result))
         self.assertFalse(ci.passed("", "skipped", "skipped", "skipped"))
+
+
+class ReviewTest(unittest.TestCase):
+    @patch("release.gh")
+    def test_release_requires_matching_reviewed_tree_and_checks(self, gh):
+        pr = '[{"merged_at":"today","merge_commit_sha":"tip","base":{"ref":"main"},"head":{"sha":"head"}}]'
+        checks = '{"check_runs":[{"name":"CI","app":{"id":15368},"conclusion":"success"}]}'
+        for pulls, tree, results in (("[]", "tree", checks), (pr, "other", checks),
+                                     (pr, "tree", checks.replace("success", "failure")),
+                                     (pr, "tree", checks.replace("15368", "1"))):
+            gh.side_effect = [pulls, tree, results]
+            with self.assertRaises(ValueError):
+                release.check_review("tip", "main", "tree", {"CI"})
+        gh.side_effect = [pr, "tree", checks]
+        release.check_review("tip", "main", "tree", {"CI"})
 
 
 class BundleTest(unittest.TestCase):

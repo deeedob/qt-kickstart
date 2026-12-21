@@ -15,6 +15,11 @@ concurrency:
 
 jobs:
   prepare:
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
     if: ${{ !github.event.deleted && !github.event.release.draft }}
     runs-on: ubuntu-24.04
     outputs:
@@ -39,15 +44,7 @@ jobs:
             echo 'existing=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          workflows=(ci.yml)
-          if [[ -f .github/workflows/docs.yml ]]; then workflows+=(docs.yml); fi
-          for workflow in "${workflows[@]}"; do
-            result=$(gh run list -w "$workflow" --branch "$DEFAULT_BRANCH" --commit "$GITHUB_SHA" --event push --limit 1 --json conclusion --jq '.[0].conclusion')
-            if [[ "$result" != success ]]; then
-              echo "::error::Wait for $workflow to pass on $DEFAULT_BRANCH, then rerun."
-              exit 1
-            fi
-          done
+          python3 .github/release.py review
           run=$(gh run list -w release.yml --branch "$DEFAULT_BRANCH" --commit "$GITHUB_SHA" --event workflow_dispatch --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
