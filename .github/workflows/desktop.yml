@@ -1,0 +1,155 @@
+name: Desktop
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: ci, asan or package
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.mode == 'asan' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15","windows-2022"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    env:
+      # Qt's object paths under D:\a\<repo>\<repo>\build\vcpkg-buildtrees exceed the
+      # 260-character limit that MSVC enforces, so Windows builds from a copy in a short
+      # directory. It must be a real directory: tools that resolve a subst drive or a junction
+      # mix both paths and fail.
+      SOURCE_DIR: &source ${{ inputs.mode == 'package' && startsWith(matrix.os, 'windows') && 'D:\q' || github.workspace }}
+    defaults:
+      run:
+        working-directory: *source
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Copy the checkout to a short directory
+        if: runner.os == 'Windows' && inputs.mode == 'package'
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        run: |
+          robocopy "$env:GITHUB_WORKSPACE" "$env:SOURCE_DIR" /E /NFL /NDL /NJH /NJS /NP
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          git config --global --add safe.directory ($env:SOURCE_DIR -replace '\\', '/')
+          exit 0
+
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        if: inputs.mode != 'package'
+        with:
+          version: "6.12.0"
+          modules: qttasktree
+          # Remove when aqtinstall supports the Qt 6.12 layout (miurahr/aqtinstall#1048).
+          aqtsource: git+https://github.com/jdpurcell/aqtinstall.git@6f0f842da47c744cdc814cd94da9828d934d7bf0
+          cache: true
+
+      - name: Install Linux test dependencies
+        if: runner.os == 'Linux' && inputs.mode != 'package'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 libgl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+          if [[ "$MODE" == ci ]]; then pipx install clang-format "reuse[charset-normalizer]"; fi
+        env:
+          MODE: ${{ inputs.mode }}
+
+      # libb2, a qtbase dependency outside Windows, is built with autotools.
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux' && inputs.mode == 'package'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 autoconf autoconf-archive automake libtool pkg-config \
+            '^libxcb.*-dev' libx11-xcb-dev libxrender-dev libxi-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libgl1-mesa-dev libegl1-mesa-dev libwayland-dev \
+            libfontconfig1-dev libdbus-1-dev patchelf
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install pinned AppImage packaging tools
+        if: runner.os == 'Linux' && inputs.mode == 'package'
+        run: |
+          mkdir -p .cache/linuxdeploy
+          cd .cache/linuxdeploy
+          curl --fail --location --retry 3 --output linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+          echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy-x86_64.AppImage" | sha256sum --check
+          chmod +x linuxdeploy-x86_64.AppImage
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS' && inputs.mode == 'package'
+        run: brew install autoconf autoconf-archive automake libtool
+
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+        if: runner.os == 'Windows'
+
+      - uses: ./.github/actions/toolchain
+        id: cache
+        with:
+          target: ${{ matrix.os }}-${{ inputs.mode == 'package' && 'package' || 'installed' }}
+
+      - name: Build and test
+        id: build
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "$MODE" in
+            package)
+              cmake --preset release -DAPP_USE_VCPKG_QT=ON
+              cmake --workflow --preset release ;;
+            asan) cmake --workflow --preset asan ;;
+            ci)
+              cmake --preset release
+              cmake --build --preset release
+              ctest --preset release --output-junit "$PWD/build/release/tests.xml" ;;
+            *) exit 1 ;;
+          esac
+
+      - name: Format, qmllint, REUSE and Git hooks
+        if: runner.os == 'Linux' && inputs.mode == 'ci'
+        run: |
+          cmake --build --preset release --target check
+          bash .githooks/test_git_hooks.sh
+
+      - name: Print vcpkg error logs
+        if: failure() && steps.build.outcome == 'failure'
+        run: python cmake/vcpkg/print_error_logs.py build/vcpkg-buildtrees
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.mode == 'package'
+        with:
+          name: release-package-${{ matrix.os }}
+          path: |
+            ${{ env.SOURCE_DIR }}/build/release/*.dmg
+            ${{ env.SOURCE_DIR }}/build/release/*.zip
+            ${{ env.SOURCE_DIR }}/build/release/*.AppImage
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.mode == 'package'
+        with:
+          name: release-symbols-${{ matrix.os }}-${{ github.sha }}
+          path: ${{ env.SOURCE_DIR }}/build/release/symbols/RelWithDebInfo/
+          if-no-files-found: error
+
+      - uses: ./.github/actions/report
+        if: always()
+        with:
+          key: ${{ steps.cache.outputs.key }}
+          hit: ${{ steps.cache.outputs.hit }}
+          result: ${{ steps.build.outcome }}
+          root: ${{ env.SOURCE_DIR }}
+          label: ${{ inputs.mode }}-${{ matrix.os }}

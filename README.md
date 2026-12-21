@@ -7,10 +7,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml/badge.svg" /></a>
-  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml"><img alt="Guide" src="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml/badge.svg" /></a>
-  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/git-policy.yml"><img alt="Git policy" src="https://github.com/deeedob/qt-kickstart/actions/workflows/git-policy.yml/badge.svg" /></a>
-  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml"><img alt="Release packages" src="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml/badge.svg" /></a>
+  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/deeedob/qt-kickstart/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" /></a>
+  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml"><img alt="Guide" src="https://github.com/deeedob/qt-kickstart/actions/workflows/docs.yml/badge.svg?branch=main&amp;event=push" /></a>
+  <a href="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml"><img alt="Release packages" src="https://github.com/deeedob/qt-kickstart/actions/workflows/release.yml/badge.svg?branch=main&amp;event=workflow_dispatch" /></a>
 </p>
 
 <p align="center">

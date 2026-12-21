@@ -16,6 +16,18 @@ on:
         description: Sign when the keystore secrets exist, and upload the packages
         type: boolean
         default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
 
 env:
   VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
@@ -25,22 +37,18 @@ env:
 
 jobs:
   android:
-    name: android
+    name: APK and AAB
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    # One Android build at a time: two at once drew 429s from Maven Central, and the second
-    # build reuses the caches the first one saves.
+    # Keep release builds out of the PR cancellation group.
     concurrency:
-      group: android-build
+      group: android-${{ inputs.package && 'package' || github.event_name }}-${{ github.ref }}
       cancel-in-progress: false
-    env:
-      ANDROID_KEYSTORE_BASE64: ${{ inputs.package && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
-
-      - uses: lukka/get-cmake@latest
+          persist-credentials: false
 
       # Two Qt builds, for the host and the device, need more disk than the runner leaves free.
       - name: Free disk space
@@ -66,29 +74,21 @@ jobs:
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
 
-      - name: Key the vcpkg cache on the pinned vcpkg commit
-        id: vcpkg
-        run: echo "commit=$(git rev-parse HEAD:external/vcpkg)" >> "$GITHUB_OUTPUT"
-
-      # Each run saves under its own key, so a run that fails halfway cannot claim the key that
-      # a complete run would need. The Linux release build already caches the host Qt; the
-      # first run starts from it.
-      - uses: actions/cache/restore@v6
+      - uses: ./.github/actions/toolchain
+        id: cache
         with:
-          path: .vcpkg-cache
-          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}-${{ github.run_id }}
-          restore-keys: |
-            android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}
-            android-vcpkg-
-            release-vcpkg-ubuntu-24.04-
+          target: android-${{ env.ANDROID_NDK_VERSION }}-${{ env.ANDROID_PLATFORM_VERSION }}
 
       # Qt's Android Gradle support downloads hundreds of files from Maven Central, which
       # answers bursts from CI with 429. Kept downloads let a retry carry on where it stopped.
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: downloads
         with:
           path: build/vcpkg-downloads
-          key: android-downloads-${{ steps.vcpkg.outputs.commit }}-${{ github.run_id }}
-          restore-keys: android-downloads-
+          key: downloads-${{ steps.cache.outputs.key }}
+          restore-keys: |
+            partial-downloads-${{ steps.cache.outputs.key }}
+            android-downloads-
 
       - name: Build app_icon_generator for the host
         id: host
@@ -96,37 +96,43 @@ jobs:
           cmake --preset release -DAPP_USE_VCPKG_QT=ON -DBUILD_TESTING=OFF
           cmake --build --preset release --target app_icon_generator
 
-      - name: Prepare signing
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+      - name: Configure Qt from vcpkg and build the packages
+        id: build
         env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          keystore="$RUNNER_TEMP/upload.keystore"
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          {
-            echo "QT_ANDROID_KEYSTORE_PATH=$keystore"
-            echo "QT_ANDROID_KEYSTORE_ALIAS=$ANDROID_KEY_ALIAS"
-            echo "QT_ANDROID_KEYSTORE_STORE_PASS=$ANDROID_KEYSTORE_PASSWORD"
-            echo "QT_ANDROID_KEYSTORE_KEY_PASS=$ANDROID_KEY_PASSWORD"
-            echo "APP_ANDROID_SIGN=ON"
-          } >> "$GITHUB_ENV"
-
-      - name: Configure Qt from vcpkg and build the packages
-        id: build
-        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64$ANDROID_KEYSTORE_PASSWORD$ANDROID_KEY_ALIAS$ANDROID_KEY_PASSWORD" ]]; then
+            : "${ANDROID_KEYSTORE_BASE64:?}" "${ANDROID_KEYSTORE_PASSWORD:?}" "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEY_PASSWORD:?}"
+            export QT_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.keystore"
+            trap 'rm -f "$QT_ANDROID_KEYSTORE_PATH"' EXIT
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$QT_ANDROID_KEYSTORE_PATH"
+            export QT_ANDROID_KEYSTORE_ALIAS="$ANDROID_KEY_ALIAS"
+            export QT_ANDROID_KEYSTORE_STORE_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            export QT_ANDROID_KEYSTORE_KEY_PASS="$ANDROID_KEY_PASSWORD"
+            APP_ANDROID_SIGN=ON
+          fi
+          unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
           cmake --preset android -DAPP_USE_VCPKG_QT=ON \
             -DQT_ANDROID_SIGN_APK="${APP_ANDROID_SIGN:-OFF}" \
             -DQT_ANDROID_SIGN_AAB="${APP_ANDROID_SIGN:-OFF}"
           cmake --build --preset android
           cmake --build --preset android-bundle
+          if [[ "${APP_ANDROID_SIGN:-OFF}" == ON ]]; then
+            outputs=build/android/src/android-build/build/outputs
+            signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+            "$signer" verify "$outputs"/apk/release/*-release-signed.apk
+            "$JAVA_HOME/bin/jarsigner" -verify "$outputs"/bundle/release/*-release.aab > "$RUNNER_TEMP/signature.txt"
+            grep -Fx 'jar verified.' "$RUNNER_TEMP/signature.txt"
+          fi
 
       - name: Print vcpkg error logs
         if: failure() && (steps.host.outcome == 'failure' || steps.build.outcome == 'failure')
         run: python cmake/vcpkg/print_error_logs.py build/vcpkg-buildtrees
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: inputs.package
         with:
           name: release-package-android
@@ -136,22 +142,24 @@ jobs:
           if-no-files-found: error
 
       # Unstripped, so crashes reported from the stripped package can be symbolicated.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: inputs.package
         with:
           name: release-symbols-android-${{ github.sha }}
           path: build/android/src/lib*_arm64-v8a.so
           if-no-files-found: error
 
-      # Saved even when a step fails, so the hours spent building Qt are not lost.
-      - uses: actions/cache/save@v6
+      - uses: ./.github/actions/report
         if: always()
         with:
-          path: .vcpkg-cache
-          key: android-vcpkg-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}-${{ github.run_id }}
+          key: ${{ steps.cache.outputs.key }}
+          hit: ${{ steps.cache.outputs.hit }}
+          result: ${{ steps.build.outcome }}
 
-      - uses: actions/cache/save@v6
-        if: always()
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: >-
+          always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+          steps.downloads.outcome == 'success' && steps.downloads.outputs.cache-hit != 'true'
         with:
           path: build/vcpkg-downloads
-          key: android-downloads-${{ steps.vcpkg.outputs.commit }}-${{ github.run_id }}
+          key: ${{ steps.build.outcome == 'success' && 'downloads' || 'partial-downloads' }}-${{ steps.cache.outputs.key }}

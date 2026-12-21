@@ -175,7 +175,7 @@ Run the build and tests there too, so the shared branch has its own checks.
 ::: {.more}
 **Template:** `.githooks/pre-commit`, `.githooks/prepare-commit-msg`,
 `.githooks/commit-msg`, `.githooks/check_commit_message.sh`,
-`.githooks/check_git_history.sh`, `.github/workflows/git-policy.yml`
+`.githooks/check_git_history.sh`, `.github/workflows/ci.yml`
 
 **Read more:** [Git hooks](https://git-scm.com/book/en/v2/Customizing-Git-Git-Hooks),
 [pre-commit](https://pre-commit.com/) and [Lefthook](https://github.com/evilmartians/lefthook)
