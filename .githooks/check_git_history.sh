@@ -2,7 +2,7 @@
 set -euo pipefail
 
 range=${1:?usage: check_git_history.sh START..END}
-root=$(git rev-parse --show-toplevel)
+hooks=$(dirname "$0")
 message_file=$(mktemp)
 commits_file=$(mktemp)
 trap 'rm -f "$message_file" "$commits_file"' EXIT
@@ -16,13 +16,14 @@ fi
 while IFS= read -r commit; do
     parent_count=$(git show -s --format=%P "$commit" | wc -w)
     (( parent_count > 1 )) && continue
-    # Dependabot writes its own subject and body; the policy cannot shape them.
-    author_email=$(git show -s --format=%ae "$commit")
-    case "$author_email" in
-        *'dependabot[bot]@users.noreply.github.com') continue ;;
-    esac
+    if [[ ${GITHUB_ACTIONS:-} == true && $(git show -s --format=%ae "$commit") == '49699333+dependabot[bot]@users.noreply.github.com' ]]; then
+        # A local author field is forgeable. Require GitHub's verified bot identity.
+        if [[ $(gh api "repos/{owner}/{repo}/commits/$commit" --jq '.author.login == "dependabot[bot]" and .committer.login == "web-flow" and .commit.verification.verified') == true ]]; then
+            continue
+        fi
+    fi
     git show -s --format=%B "$commit" > "$message_file"
-    if ! "$root/.githooks/check_commit_message.sh" "$message_file"; then
+    if ! "$hooks/check_commit_message.sh" "$message_file"; then
         printf 'Invalid commit: %s\n' "$commit" >&2
         exit 1
     fi

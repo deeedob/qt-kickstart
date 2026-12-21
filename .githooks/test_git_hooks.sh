@@ -118,15 +118,16 @@ git -C "$repository" merge --no-ff topic -m 'Merge topic branch' --quiet
     .githooks/check_git_history.sh 'HEAD~4..HEAD'
 )
 
-# Dependabot writes its own message, so the policy cannot shape it and must not reject it.
+# An author email alone does not establish that a commit came from GitHub.
 git -C "$repository" switch --create dependabot --quiet
-git -C "$repository" commit --allow-empty --author 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>' \
+expect_failure git -C "$repository" commit --allow-empty --author 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>' \
     -m 'build(deps): Bump actions/checkout from 5 to 7' \
     -m 'Bumps actions/checkout from 5 to 7.' --quiet
 (
     cd "$repository"
-    .githooks/check_git_history.sh 'HEAD~1..HEAD'
-    # The first push of a branch checks only its tip.
+    git commit --no-verify --allow-empty --author 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>' -m 'bad' --quiet
+    git commit --allow-empty -m 'test: append a valid tip' -m 'The earlier invalid commit must still fail the range.' --quiet
+    expect_failure .githooks/check_git_history.sh 'HEAD~2..HEAD'
     .githooks/check_git_history.sh 'HEAD^!'
 )
 
