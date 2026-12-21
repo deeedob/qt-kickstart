@@ -1,0 +1,50 @@
+name: Documentation
+on:
+  pull_request:
+  workflow_call:
+    outputs:
+      deploy:
+        description: Whether the deployed guide has changed
+        value: ${{ jobs.render.outputs.deploy }}
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Guide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      deploy: ${{ steps.pages.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+
+      - name: Check whether to deploy
+        id: pages
+        if: github.repository == 'deeedob/qt-kickstart' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet "$BEFORE" HEAD -- docs .github/workflows/{docs,guide}.yml; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2
+        with:
+          version: 1.10.18
+
+      # The runner's full Chrome hung rendering Mermaid diagrams in the PDF.
+      - name: Install Chrome Headless Shell
+        run: quarto install chrome-headless-shell --no-prompt
+
+      - name: Render the website and the PDF
+        run: quarto render docs
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        if: steps.pages.outputs.deploy == 'true'
+        with:
+          path: docs/_book

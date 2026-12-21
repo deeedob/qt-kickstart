@@ -1,0 +1,47 @@
+name: Prepare the vcpkg binary cache
+description: Pin ABI-sensitive tools and restore only compatible build inputs.
+inputs:
+  target:
+    description: Target platform and dependency set
+    required: true
+outputs:
+  key:
+    description: Complete cache key
+    value: ${{ steps.identity.outputs.key }}
+  hit:
+    description: Exact archive hit
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - uses: lukka/get-cmake@bfa51c43844b33e09e8759b33b95d6b66f879944
+      with:
+        cmakeVersion: "4.5.2"
+        ninjaVersion: "1.13.2"
+    - id: identity
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        MANIFEST: ${{ hashFiles('vcpkg*.json', 'cmake/vcpkg/**/*.cmake', 'CMakePresets.json') }}
+      run: |
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          compiler="${VCToolsVersion:-}-${WindowsSDKVersion:-}"
+        else
+          compiler=$("${CXX:-c++}" --version | head -1)
+        fi
+        tools=$(printf '%s\n' "$compiler" "$(cmake --version)" "$(ninja --version)" | git hash-object --stdin)
+        commit=$(git rev-parse HEAD:external/vcpkg)
+        echo "key=bin-$TARGET-$RUNNER_ARCH-$commit-$tools-$MANIFEST" >> "$GITHUB_OUTPUT"
+        case "$TARGET" in
+          android-*) echo "legacy=android-vcpkg-$commit-" >> "$GITHUB_OUTPUT" ;;
+          *-package) echo "legacy=release-vcpkg-${TARGET%-package}-$commit-" >> "$GITHUB_OUTPUT" ;;
+        esac
+        echo "### $TARGET ($RUNNER_ARCH): $compiler" >> "$GITHUB_STEP_SUMMARY"
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: .vcpkg-cache
+        key: ${{ steps.identity.outputs.key }}
+        restore-keys: |
+          partial-${{ steps.identity.outputs.key }}
+          ${{ steps.identity.outputs.legacy }}

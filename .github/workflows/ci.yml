@@ -3,79 +3,101 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", ".github/workflows/docs.yml"]
   pull_request:
-    paths-ignore: ["docs/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
 
-env:
-  QT_VERSION: "6.12.0"
-  # aqtinstall 3.3.0 cannot read the Qt 6.12 repository layout yet. Remove this pin once a
-  # release includes https://github.com/miurahr/aqtinstall/pull/1048.
-  AQT_SOURCE: "git+https://github.com/jdpurcell/aqtinstall.git@6f0f842da47c744cdc814cd94da9828d934d7bf0"
-  VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    name: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15, windows-2022]
-    runs-on: ${{ matrix.os }}
+  policy:
+    name: ${{ github.event_name == 'pull_request' && 'Git policy' || 'Branch history' }}
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    outputs:
+      mode: ${{ steps.route.outputs.mode }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          submodules: true
-
-      - uses: lukka/get-cmake@latest
-
-      - uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          # Qt 6.12's QML asset downloader needs TaskTree; without it every configure warns.
-          modules: qttasktree
-          aqtsource: ${{ env.AQT_SOURCE }}
-          cache: true
-
-      - name: Install Linux build dependencies
-        if: runner.os == 'Linux'
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate every introduced commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y g++-14 libgl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0
-          echo "CXX=g++-14" >> "$GITHUB_ENV"
-          pipx install clang-format "reuse[charset-normalizer]"
-
-      - uses: ilammy/msvc-dev-cmd@v1
-        if: runner.os == 'Windows'
-
-      - name: Key the vcpkg cache on the pinned vcpkg commit
-        id: vcpkg
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git checkout "$BASE" -- .githooks
+            .githooks/check_git_history.sh "$BASE..$HEAD_SHA"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            .githooks/check_git_history.sh "$HEAD_SHA^!"
+          elif [[ "$BASE" =~ ^0+$ ]]; then
+            .githooks/check_git_history.sh "$HEAD_SHA"
+          else
+            # A force-push can leave the old tip unreachable from any branch.
+            git cat-file -e "$BASE^{commit}" 2>/dev/null ||
+              git -c 'credential.helper=!gh auth git-credential' fetch --no-tags --quiet origin "$BASE"
+            .githooks/check_git_history.sh "$BASE..$HEAD_SHA"
+          fi
+      - name: Select builds for this change
+        id: route
+        run: python3 .github/ci.py | tee -a "$GITHUB_OUTPUT"
         shell: bash
-        run: echo "commit=$(git rev-parse HEAD:external/vcpkg)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v6
-        with:
-          path: .vcpkg-cache
-          key: vcpkg-${{ matrix.os }}-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('vcpkg.json', 'cmake/vcpkg/triplets/**/*.cmake') }}
-          restore-keys: vcpkg-${{ matrix.os }}-
-
-      - name: Configure, build and test
-        id: build
-        shell: bash
+      - name: Validate workflow contracts
+        if: steps.route.outputs.mode != 'docs'
         run: |
-          cmake --preset release
-          cmake --build --preset release
-          ctest --preset release
+          python3 -m unittest discover -s .github
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o actionlint.tgz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tgz' | sha256sum -c -
+          tar xzf actionlint.tgz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint"
 
-      - name: Print vcpkg error logs
-        if: failure() && steps.build.outcome == 'failure'
-        run: python cmake/vcpkg/print_error_logs.py build/vcpkg-buildtrees
-
-      - name: Format, qmllint and REUSE
-        if: runner.os == 'Linux'
-        run: |
-          cmake --build --preset release --target check
-          bash .githooks/test_git_hooks.sh
+  desktop:
+    name: Desktop
+    needs: policy
+    if: needs.policy.outputs.mode != 'docs'
+    uses: ./.github/workflows/desktop.yml
+    with:
+      mode: ci
 
   android:
+    name: Android
+    needs: policy
+    if: needs.policy.outputs.mode != 'docs'
     uses: ./.github/workflows/android.yml
+
+  sanitizer:
+    name: Sanitizers
+    needs: policy
+    if: needs.policy.outputs.mode == 'strict'
+    uses: ./.github/workflows/desktop.yml
+    with:
+      mode: asan
+
+  required:
+    name: ${{ github.event_name == 'pull_request' && 'CI' || 'Branch CI' }}
+    if: always() && !github.event.deleted
+    needs: [policy, desktop, android, sanitizer]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - env:
+          POLICY: ${{ needs.policy.result }}
+          MODE: ${{ needs.policy.outputs.mode }}
+          DESKTOP: ${{ needs.desktop.result }}
+          ANDROID: ${{ needs.android.result }}
+          SANITIZER: ${{ needs.sanitizer.result }}
+        run: |
+          test "$POLICY" = success
+          python3 .github/ci.py "$MODE" "$DESKTOP" "$ANDROID" "$SANITIZER"

@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEMO_PATHS = ["src/Canvas", "src/Sketchbook", "tests/Canvas", "tests/Sketchbook", "tests/manual/Showcase",
               "tests/tst_CloseRecovery.cpp"]
 DEMO_DEPENDENCIES = ["glaze"]
-GUIDE_PATHS = ["docs", ".github/workflows/docs.yml"]
+GUIDE_PATHS = ["docs", ".github/workflows/docs.yml", ".github/workflows/guide.yml"]
 SOURCE_SUFFIXES = {".cpp", ".hpp", ".h", ".qml", ".js", ".cmake", ".in"}
 MARKER_BEGIN = "demo:begin"
 MARKER_END = "demo:end"
