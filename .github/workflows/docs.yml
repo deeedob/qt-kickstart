@@ -3,19 +3,23 @@ name: Guide
 on:
   push:
     branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/docs.yml'
+      - '.github/workflows/guide.yml'
   workflow_dispatch:
 
 jobs:
   render:
-    if: ${{ !github.event.deleted }}
+    if: >-
+      github.repository == 'deeedob/qt-kickstart' && !github.event.deleted &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     permissions:
       contents: read
     uses: ./.github/workflows/guide.yml
 
   deploy:
     concurrency: pages
-    # Only the original repository publishes the guide, not the ones created from the template.
-    if: needs.render.outputs.deploy == 'true'
     needs: render
     runs-on: ubuntu-24.04
     permissions:

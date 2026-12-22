@@ -11,8 +11,7 @@ python3 tools/make-it-yours/make_it_yours.py
 It updates the project and application names. Review the resulting diff before building.
 
 To protect the default branch, sign in to `gh` as a repository admin and confirm the
-repository when prompted. If the branch is not `main`, update the push filters in
-`ci.yml` and, if you keep the guide, `docs.yml`.
+repository when prompted.
 
 ## Replace the application icon
 
